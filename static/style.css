@@ -484,6 +484,7 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .sys.auto{color:var(--dim);cursor:help}
 /* the working line, shaped like the native spinner */
 .sys.working{text-align:left;color:var(--dim)}
+.sys.meter{text-align:right;opacity:.75;cursor:help}
 .sys.working .wstar{display:inline-block;color:var(--ember);
   animation:wspin 1.6s linear infinite;margin-right:2px}
 @keyframes wspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}

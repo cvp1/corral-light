@@ -582,5 +582,30 @@ for (const id of ['mobile-panes', 'mobile-pane', 'mobile-new', 'mobile-search', 
         && /DICTATE\.linuxScheme \+ ':\/\/toggle'/.test(btn), 'T-DD-19 hub, Shortcuts URL, Linux handler');
 }
 
+// T-DD-20 the per-turn meter: what the lane reported, never a made-up zero.
+{
+  const mt = load('meterText', ['ctxPct', 'fmtTokens', 'fmtElapsed']);
+  const claude = { sessionUpdate: 'usage_update', used: 109403, size: 1000000,
+                   cost: { amount: 7.324375000000001, currency: 'USD' } };
+  eq(mt(claude, 75), '\u2500 ctx 109k/1M (11%) \u00b7 session \u2248$7.32 \u00b7 1m',
+     'T-DD-20 a Claude turn: context, session cost, elapsed');
+  eq(mt({ used: 89972, size: 1000000 }, 12), '\u2500 ctx 90k/1M (9%) \u00b7 12s',
+     'T-DD-20 no cost reported: no cost shown');
+  eq(mt({}, 42), '\u2500 42s', 'T-DD-20 a lane that sends no usage still gets its turn time');
+  eq(mt({}, null), null, 'T-DD-20 nothing known: no line at all');
+  eq(mt(null, null), null, 'T-DD-20 missing usage is not an error');
+  eq(mt({ used: 5, size: 0, cost: { amount: 'x' } }, null), null,
+     'T-DD-20 a zero window or a junk cost is left out, never rendered as 0');
+  eq(mt({ cost: { amount: 0.5, currency: 'EUR' } }, null), '\u2500 session \u2248EUR 0.50',
+     'T-DD-20 a non-USD cost keeps its currency');
+  const ft = load('fmtTokens');
+  eq([ft(950), ft(42400), ft(1000000), ft(1234567)], ['950', '42k', '1M', '1.2M'], 'T-DD-20 token units');
+  const rl = fn('renderLog');
+  check(/case 'turn_end': \{[\s\S]*?stopReason === 'cleared'[\s\S]*?meterText\(d\.usage/.test(src),
+        'T-DD-20 turn_end renders the meter, skipping a cleared turn');
+  check(/\.sys\.meter\{/.test(css), 'T-DD-20 the meter has its quiet style');
+  void rl;
+}
+
 if (bad) { console.error(`${bad} failure(s)`); process.exit(1); }
-console.log('OK — daily driver: code-block Copy, the context control, drafts and history, focus mode and Alt+N, the phone bar, device alerts, carry model pick, the now-line, task-first New, New follows your pane, Next up, the quiet shelf, the question once, header weight, pasted images, Ask a panel, folder changes, @ mentions');
+console.log('OK — daily driver: code-block Copy, the context control, drafts and history, focus mode and Alt+N, the phone bar, device alerts, carry model pick, the now-line, task-first New, New follows your pane, Next up, the quiet shelf, the question once, header weight, pasted images, Ask a panel, folder changes, @ mentions, the turn meter');

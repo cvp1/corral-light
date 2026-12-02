@@ -724,6 +724,7 @@ function renderLog(p) {
     }
   }
 
+  let turnT0 = null;                // the rendered turn's first message, for the meter
   for (const e of events) {
     const d = e.data || {};
     switch (e.kind) {
@@ -889,8 +890,22 @@ function renderLog(p) {
         if (detailed) { flush(); log.appendChild(el('div', 'sys', 'closed')); }
         break;
       case 'cancelled': flush(); log.appendChild(el('div', 'sys', 'cancelled')); break;
-      case 'turn_end': flush(); break;
+      case 'turn_end': {
+        flush();
+        // The meter: one line of state per turn, never advice (Freehand,
+        // arXiv 2612.02442). A cleared turn has nothing to measure.
+        if (d.stopReason === 'cleared') break;
+        const t = meterText(d.usage, turnT0 ? (Date.parse(e.at) - Date.parse(turnT0)) / 1000 : null);
+        if (t) { const m = el('div', 'sys meter', t);
+                 m.title = METER_TITLE; log.appendChild(m); }
+        turnT0 = null;
+        break;
+      }
     }
+    // turn_start is the hub's own mark; a first message stands in when it is
+    // outside the rendered slice.
+    if (e.kind === 'turn_start') turnT0 = e.at;
+    else if (e.kind === 'user' || e.kind === 'peer') turnT0 = turnT0 || e.at;
   }
   flush();
   // Prune held-open state to tool ids still in the rendered slice — the Set
@@ -4966,6 +4981,36 @@ function railFold(items, blocked, quiet = 0, solo = false) {
 
 /* Context used, in whole percent, or null when the lane did not say. */
 const CTX_WARN_PCT = 75;                     // matches CLAUDE_AUTOCOMPACT_PCT_OVERRIDE
+/* The per-turn meter's text, from what the lane itself reported. Context and
+ * cost come from the agent's own ACP usage_update (Claude lanes send them; most
+ * lanes send nothing), so a field that is absent is left out, never shown as
+ * zero. `cost` is the agent's running session total, an API-equivalent figure,
+ * not a bill. Elapsed is counted here. Nothing at all to say: null. Pure. */
+const METER_TITLE = 'after this turn: context in use, the session\'s API-equivalent cost ' +
+  'as the agent reports it (a subscription is not billed this), and how long the turn took';
+function meterText(usage, secs) {
+  const u = usage && typeof usage === 'object' ? usage : {};
+  const parts = [];
+  const pct = ctxPct({ usage: u });
+  if (pct !== null) parts.push(`ctx ${fmtTokens(u.used)}/${fmtTokens(u.size)} (${pct}%)`);
+  const c = u.cost && typeof u.cost === 'object' ? u.cost : {};
+  const amt = Number(c.amount);
+  if (c.amount != null && Number.isFinite(amt) && amt >= 0) {
+    const cur = !c.currency || c.currency === 'USD' ? '$' : c.currency + ' ';
+    parts.push(`session \u2248${cur}${amt.toFixed(2)}`);
+  }
+  if (secs != null && Number.isFinite(secs)) parts.push(fmtElapsed(secs));
+  return parts.length ? '\u2500 ' + parts.join(' \u00b7 ') : null;
+}
+
+/* Token counts in human units: 950, 42k, 1.2M. Pure. */
+function fmtTokens(n) {
+  const v = Math.max(0, Math.round(Number(n) || 0));
+  if (v < 1000) return String(v);
+  if (v < 1e6) return `${Math.round(v / 1000)}k`;
+  return `${(v / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+}
+
 function ctxPct(p) {
   const u = p.usage || {};
   return u.size > 0 && Number.isFinite(u.used) ? Math.round(100 * u.used / u.size) : null;
