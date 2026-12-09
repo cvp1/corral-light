@@ -39,7 +39,7 @@ FEATURES = {
         "routes": ("/api/session/rigs", "/api/session/roles"),
     },
     "schedule": {
-        "label": "Later (scheduled runs)",
+        "label": "Scheduled jobs",
         "desc": "Schedule a prompt to run later; jobs already saved keep their own on/off switch",
         "routes": ("/api/session/schedule",),
     },
@@ -49,7 +49,7 @@ FEATURES = {
         "routes": ("/api/session/search", "/api/session/digest"),
     },
     "port": {
-        "label": "Port a conversation",
+        "label": "Carry a conversation to a fresh pane",
         "desc": "Move a conversation to another lane or host",
         "routes": ("/api/session/port",),
     },

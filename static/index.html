@@ -151,7 +151,7 @@
     </details>
     <!-- With a time set, Start arms the conversation instead of opening it; the
          task above is what it will be asked. -->
-    <details id="f-later" data-feat="schedule"><summary>Later…</summary>
+    <details id="f-later" data-feat="schedule"><summary>Schedule it…</summary>
       <label>Start at<input id="f-when" type="datetime-local"></label>
       <label>Repeat<select id="f-repeat"><option value="">once</option>
         <option value="daily">daily</option><option value="weekly">weekly</option></select></label>
@@ -207,6 +207,8 @@
         <span class="sg">⚿</span><span class="st">Security keys</span><span class="sd">enroll a key for signing in</span></button>
       <button class="setrow hide" id="pushbtn" type="button">
         <span class="sg">🔔</span><span class="st">Alerts on this device</span><span class="sd">a notification when an agent needs you</span></button>
+      <button class="setrow hide" id="pushtestbtn" type="button">
+        <span class="sg">↯</span><span class="st">Send a test alert</span><span class="sd">to this device, now</span></button>
       <button class="setrow" id="keysbtn" type="button">
         <span class="sg">?</span><span class="st">Keyboard shortcuts</span><span class="sd">also the ? key</span></button>
     </div>
@@ -236,7 +238,7 @@
     <div id="sched-list" class="schedlist"></div>
     <p class="hint err" id="sched-error"></p>
     <p class="hint" id="sched-hosthint"></p>
-    <p class="hint">Schedule a new one from <b>＋ New</b> → <b>Later…</b>, or
+    <p class="hint">Schedule a new one from <b>＋ New</b> → <b>Schedule it…</b>, or
       <code>corral-light later add</code>.</p>
     <menu>
       <button value="cancel" class="btn">Close</button>

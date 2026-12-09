@@ -1790,6 +1790,26 @@ function goalLine(p) {
   return { text, title: `goal: ${g.task}` + (g.done ? `\ndone when: ${g.done}` : '') };
 }
 
+/* One-click destructive buttons ask once. The first click arms (the button
+ * repaints to say what a second click does); a second within ARM_MS acts.
+ * Keyed, not on the element: a pane head and the roster are rebuilt on every
+ * update, and the armed face must survive that. Bounded: one entry per key,
+ * dropped when it acts or goes stale. */
+const ARMED = new Map();
+const ARM_MS = 4000;
+function isArmed(key) {
+  const t = ARMED.get(key);
+  if (t && Date.now() - t >= ARM_MS) ARMED.delete(key);
+  return ARMED.has(key);
+}
+function armOrAct(key) {
+  if (isArmed(key)) { ARMED.delete(key); return true; }
+  ARMED.set(key, Date.now());
+  scheduleRender();
+  setTimeout(scheduleRender, ARM_MS + 50);     // the face goes back on its own
+  return false;
+}
+
 function paneHead(p) {
   const h = el('div', 'ph');
   const row = el('div', 'ph1');
@@ -1814,9 +1834,15 @@ function paneHead(p) {
   const min = el('button', 'x', '–'); min.type = 'button';
   min.title = 'minimize (keeps running)';
   min.onclick = () => setMin(p, true);
-  const x = el('button', 'x close', '✕'); x.type = 'button'; x.title = 'close';
-  x.onclick = async () => { try { await api('/api/session/close', { pane: p.id }); await refresh(); }
-                            catch (e) { toast(e.message, true); } };
+  const sure = isArmed('close:' + p.id);
+  const x = el('button', 'x close' + (sure ? ' armed' : ''), sure ? 'close?' : '✕');
+  x.type = 'button';
+  x.title = sure ? 'click again to close: the agent stops and the pane goes to the archive'
+                 : 'close: asks once';
+  x.onclick = async () => {
+    if (!armOrAct('close:' + p.id)) return;
+    try { await api('/api/session/close', { pane: p.id }); await refresh(); }
+    catch (e) { toast(e.message, true); } };
   ctl.append(fnd, more, min, x);
   row.appendChild(ctl);
   h.appendChild(row);
@@ -1901,7 +1927,7 @@ function paneHead(p) {
   }
   if (p.portedFrom) {
     const pf = p.portedFrom;
-    const tag = el('span', 'unknown', `⇄ from ${pf.agent}`);
+    const tag = el('span', 'unknown', `↪ carried from ${pf.agent}`);
     tag.title = `transcript carried from pane ${pf.pane} on ${pf.host} — the model ` +
                 `read it, it does not remember it` + (pf.delivered === false ? ' (NOT delivered)' : '');
     fact(tag);
@@ -3957,9 +3983,12 @@ function render() {
         };
         acts.appendChild(ok);
       } else {
-        const x = el('button', 'a', '✕'); x.title = 'cancel this panel';
+        const sure = isArmed('panel:' + p.id);
+        const x = el('button', 'a' + (sure ? ' armed' : ''), sure ? 'cancel?' : '✕');
+        x.title = sure ? 'click again to cancel this panel' : 'cancel this panel: asks once';
         x.onclick = async e => {
           e.stopPropagation();
+          if (!armOrAct('panel:' + p.id)) return;
           try { await api('/api/session/panels/cancel', { id: p.id }); await refresh(); }
           catch (err) { toast(err.message, true); }
         };
@@ -3985,9 +4014,15 @@ function render() {
       t.appendChild(el('div', 't', j.title || j.prompt.slice(0, 60)));
       t.appendChild(el('div', 's', schedLine(j)));
       it.appendChild(t);
-      const x = el('button', 'a', '✕'); x.title = j.failed ? 'dismiss' : 'unschedule';
+      // Deleting a live job asks once, as the Scheduled jobs page does; a failed
+      // one-shot is only a record, so dismissing it does not.
+      const sure = !j.failed && isArmed('sched:' + j.id);
+      const x = el('button', 'a' + (sure ? ' armed' : ''), sure ? 'delete?' : '✕');
+      x.title = j.failed ? 'dismiss' : sure ? 'click again to delete this scheduled job'
+                                            : 'delete this scheduled job: asks once';
       x.onclick = async e => {
         e.stopPropagation();
+        if (!j.failed && !armOrAct('sched:' + j.id)) return;
         try { await api('/api/session/schedule/remove', { id: j.id }); await refresh(); }
         catch (err) { toast(err.message, true); }
       };
@@ -5793,6 +5828,7 @@ const PAL_SETTINGS = [
   { label: 'Other hubs', btn: '#hubsbtn', also: 'peers machines' },
   { label: 'Security keys', btn: '#seckeysbtn', also: 'yubikey passkey' },
   { label: 'Alerts on this device', btn: '#pushbtn', also: 'notifications push' },
+  { label: 'Send a test alert', btn: '#pushtestbtn', also: 'notifications push' },
   { label: 'Keyboard shortcuts', btn: '#keysbtn', also: 'keys help' },
   { label: 'Cross-feed answers between panes', btn: '#crossfeed', also: 'crossfeed share' },
 ];
@@ -6039,7 +6075,7 @@ function wireDialog() {
       }
       $('#machinehint').textContent = h
         ? `runs on ${h.name} as you, in a folder under its home; own branch, ` +
-          `roles and Later are not available there yet`
+          `roles and scheduling are not available there yet`
         : '';
       $('#f-role').disabled = !!h;
       $('#f-when').disabled = !!h;
@@ -6227,7 +6263,7 @@ function wireDialog() {
       // Later: arm it, open nothing now. The prompt is stored as typed (a
       // role's instructions are inlined server-side when it is armed).
       try {
-        if (!task) { toast('Later needs a task: it is what the pane will be asked', true); return; }
+        if (!task) { toast('A scheduled job needs a task: it is what the pane will be asked', true); return; }
         const r = await api('/api/session/schedule/add', { ...common, when,
           repeat: $('#f-repeat').value });
         toast(`scheduled for ${new Date(r.job.at).toLocaleString()}`);
@@ -6975,6 +7011,7 @@ const KEYS = [
   { combo: 'r', where: 'on a focused own-branch pane', what: 'Review its changes',
     match: e => reviewKey(e, reviewTarget(), anyDialogOpen()),
     run: () => openReview(reviewTarget()) },
+  { combo: '⌘Enter', alt: 'Ctrl+Enter', where: 'in the New conversation dialog', what: 'Start it' },
   { combo: 'Enter', where: 'in a message box', what: 'Send' },
   { combo: 'Shift+Enter', where: 'in a message box', what: 'Newline, do not send' },
   { combo: '⌘Enter', alt: 'Ctrl+Enter', where: 'in a message box',
@@ -7262,6 +7299,10 @@ async function pushPaint() {
   try { on = !!(await pushSub()).sub && Notification.permission === 'granted'; } catch { on = false; }
   b.classList.toggle('on', on);
   b.title = on ? 'Alerts are on for this device' : 'Turn on alerts for this device';
+  const sd = b.querySelector('.sd');
+  if (sd) sd.textContent = on ? 'on: click to turn them off' : 'off: click to turn them on';
+  const t = $('#pushtestbtn');
+  if (t) t.classList.toggle('hide', !on);
 }
 async function pushOn() {
   const perm = await Notification.requestPermission();      // must come from the tap
@@ -7296,11 +7337,20 @@ function wirePush() {
       if (how === 'install') return toast('On iPhone: Share → Add to Home Screen, open Corral from ' +
                                           'the home screen, then Settings → Alerts', true);
       if (!b.classList.contains('on')) return await pushOn();
-      // On: one tap sends a test; a long answer turns them off.
-      if (confirm('Alerts are on for this device.\n\nOK: send a test alert.\nCancel: turn alerts off.')) {
-        const r = await api('/api/push/test', {});
-        toast(r.sent ? 'test alert sent' : 'test did not send: ' + (r.errors || []).join('; '), !r.sent);
-      } else await pushOff();
+      // On: the row turns them off, asking once (the Settings list closes on
+      // the first click, so the second is a deliberate reopen-and-click).
+      if (!armOrAct('push-off')) {
+        toast('alerts are on: open Settings → Alerts again to turn them off');
+        return;
+      }
+      await pushOff();
+    } catch (e) { toast(e.message || String(e), true); }
+  };
+  const t = $('#pushtestbtn');
+  if (t) t.onclick = async () => {
+    try {
+      const r = await api('/api/push/test', {});
+      toast(r.sent ? 'test alert sent' : 'test did not send: ' + (r.errors || []).join('; '), !r.sent);
     } catch (e) { toast(e.message || String(e), true); }
   };
   // A notification tapped while the wall is open: go to its pane.
