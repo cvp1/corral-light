@@ -114,6 +114,29 @@ class ThePolicy(RaeCase):
                              "replace_all": False, "variant": "SearchReplace"}}
         self.assertEqual(self.ask(p, spec), "auto")
 
+    def test_T_SNP_1d_an_edit_to_a_test_raises_a_card(self):
+        # The oracle stays the operator's: a test the agent rewrites to pass
+        # is shown, never allowed unseen. Control: a source file beside it.
+        p = self.rae()
+        root = self.root(p)
+        self.assertEqual(self.ask(p, self.edit(os.path.join(root, "pkg", "mod.py"))), "auto")
+        for rel in ("tests/test_mod.py", "test_mod.py", "pkg/mod_test.go", "web/a.spec.ts",
+                    "selftest_x.mjs", "conftest.py", "testkit/fake.py"):
+            self.assert_card(p, self.edit(os.path.join(root, rel)))
+        self.assert_card(p, self.edit(os.path.join(root, "pkg", "mod.py"),
+                                      os.path.join(root, "tests", "test_mod.py")))
+
+    def test_is_test_path_case_table(self):
+        yes = ["tests/a.py", "a/test/b.txt", "test_x.py", "x_test.py", "x_test.go", "a.test.js",
+               "a.spec.tsx", "conftest.py", "selftest_rigs.mjs", "__tests__/a.js",
+               "fixtures/data.json", "Tests/A.py"]
+        no = ["sessions.py", "latest.py", "contest.py", "testing.md", "src/attest.py",
+              "docs/test-runner-plan.md", "protest_test", ""]
+        for p in yes:
+            self.assertTrue(self.sessions.is_test_path(p), p)
+        for p in no:
+            self.assertFalse(self.sessions.is_test_path(p), p)
+
     def test_T_SNP_1c_a_relative_path_resolves_against_the_agent_cwd(self):
         p = self.rae()
         self.assertEqual(self.ask(p, self.edit("sub/new.txt")), "auto")

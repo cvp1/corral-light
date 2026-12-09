@@ -66,6 +66,33 @@ TASK_MAX = 20000        # a task is typed, not pasted logs; bounded like a promp
 GOAL_TASK_CHARS, GOAL_DONE_CHARS = 300, 200
 
 
+# A test is the oracle for "done", so an agent must not quietly rewrite it to
+# pass (ImpossibleBench, arXiv 2510.20270: most Claude cheating was editing the
+# tests). Under Review at the end, a write to one of these goes to the
+# operator's card instead of being allowed automatically, and the review card
+# tags it. A name or a directory decides; it errs toward "test" (a card costs
+# a click, a missed test costs the oracle). Mirrored in app.js isTestPath.
+TEST_DIRS = frozenset({"test", "tests", "__tests__", "spec", "specs",
+                       "testdata", "fixtures", "testkit"})
+_TEST_FILE = re.compile(r"(test_.*\.py|.*_test\.(py|go|rs|rb)|conftest\.py|"
+                        r"selftest_.*|.*\.(test|spec)\.[a-z0-9]+)$")
+
+
+def is_test_path(rel):
+    """True when a repo-relative path is a test or test support. Pure."""
+    parts = [x.lower() for x in Path(rel).parts]
+    if not parts:
+        return False
+    return any(x in TEST_DIRS for x in parts[:-1]) or bool(_TEST_FILE.match(parts[-1]))
+
+
+# Said after a task that has a finish line: an agent that finds the task and
+# the tests disagree should ask, not "fix" the test (the same paper: a way to
+# flag a human cut cheating from 54% to 9% for one model).
+ORACLE_NOTE = ("If the task and the tests disagree, or a test looks wrong, stop and "
+               "ask me; never edit or delete a test just to make it pass.")
+
+
 def compose_task(task, done_when=None, preamble=""):
     """The first message New sends: a role's instructions (if any), the task,
     then its finish line. ("", None) when there is no task. Pure."""
@@ -75,7 +102,7 @@ def compose_task(task, done_when=None, preamble=""):
         return "", None
     if len(task) > TASK_MAX:
         raise ValueError(f"the task is {len(task)} characters; the limit is {TASK_MAX}")
-    text = task + (f"\n\nDone when: {done}" if done else "")
+    text = task + (f"\n\nDone when: {done}\n\n{ORACLE_NOTE}" if done else "")
     if preamble:
         text = preamble.rstrip() + "\n\n---\n\n" + text
     flat = " ".join(task.split())
@@ -3030,6 +3057,8 @@ class Pane(_core.PaneBase):
                 return None
             if ".git" in Path(os.path.relpath(real, root)).parts:
                 return None                          # the .git file, or a nested repo
+            if is_test_path(os.path.relpath(real, root)):
+                return None                          # a test: the operator sees it
             if raw not in out:
                 out.append(raw)
             rels.append(os.path.relpath(real, root))

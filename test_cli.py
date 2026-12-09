@@ -217,7 +217,9 @@ class TaskFirstOverTheCli(HubCase):
         evs = self._wait_events(pid, "count the  walnuts")
         users = [json.loads(l)["data"]["text"] for l in evs.splitlines()
                  if l and json.loads(l).get("kind") == "user"]
-        self.assertEqual(users, ["count the  walnuts\n\nDone when: a number is printed"],
+        import sessions
+        self.assertEqual(users, ["count the  walnuts\n\nDone when: a number is printed\n\n"
+                                 + sessions.ORACLE_NOTE],
                          "what was sent is not the task plus its finish line")
         meta = json.loads((self.tmp / "state" / "panes" / pid / "meta.json").read_text())
         self.assertEqual(meta["goal"], {"task": "count the walnuts",

@@ -327,7 +327,22 @@ const reviewRun = load('reviewRun');
 }
 
 /* ── T-UI-11, T-UI-14: banners and the size cap ───────────────────────── */
-const reviewBanners = load('reviewBanners');
+const reviewBanners = load('reviewBanners', ['isTestPath']);
+/* A changed test is named first, so a test rewritten to pass is read. */
+{
+  const isTestPath = load('isTestPath');
+  const yes = ['tests/a.py', 'a/test/b.txt', 'test_x.py', 'x_test.py', 'x_test.go', 'a.test.js',
+               'a.spec.tsx', 'conftest.py', 'selftest_rigs.mjs', '__tests__/a.js',
+               'fixtures/data.json', 'Tests/A.py'];
+  const no = ['sessions.py', 'latest.py', 'contest.py', 'testing.md', 'src/attest.py',
+              'docs/test-runner-plan.md', 'protest_test', ''];
+  for (const p of yes) check(isTestPath(p), `isTestPath misses ${p}`);
+  for (const p of no) check(!isTestPath(p), `isTestPath flags ${p}`);
+  const b = reviewBanners({ diff: { files: [{ path: 'tests/test_a.py' }, { path: 'a.py' }] } });
+  check(b.some(x => /1 test file changed: tests\/test_a\.py/.test(x)), 'no banner for a changed test');
+  check(!reviewBanners({ diff: { files: [{ path: 'a.py' }] } }).some(x => /test file/.test(x)),
+        'a test banner with no test changed');
+}
 let bn = reviewBanners({ ignored: { count: 12, sample: ['node_modules/'] }, too_big: [],
                          diff: { files: [], truncated: false } });
 check(bn.some(b => /12 ignored files are not in this review/.test(b) && /trash/.test(b)),
