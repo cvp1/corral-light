@@ -4559,6 +4559,50 @@ function openSched() {
   refresh().then(() => renderSched(), () => {});
   loadHostJobs().then(() => renderSched());
 }
+/* ── feature switches (features.py) ─────────────────────────────────────── */
+function featRow(f, act) {
+  const row = el('div', 'schedrow' + (f.on ? '' : ' paused'));
+  const sw = el('label', 'schedsw');
+  const box = el('input'); box.type = 'checkbox'; box.checked = !!f.on;
+  box.setAttribute('aria-label', `${f.label}: on`);
+  box.onchange = () => act(f.name, box.checked);
+  sw.append(box, el('span', 'knob'), el('span', 'swtxt', f.on ? 'on' : 'off'));
+  sw.title = f.on ? 'on: turn it off to live without it' : 'off: ' + (f.why || 'switched off');
+  row.appendChild(sw);
+  const t = el('div', 'txt');
+  t.appendChild(el('div', 't', f.label));
+  t.appendChild(el('div', 'hint', f.on ? f.desc : (f.why || f.desc)));
+  row.appendChild(t);
+  return row;
+}
+function renderFeatures(list) {
+  const box = $('#feat-list');
+  if (!box) return;
+  box.replaceChildren(...list.map(f => featRow(f, featAct)));
+}
+async function featAct(name, on) {
+  $('#feat-error').textContent = '';
+  try {
+    const d = await api('/api/features', { name, on });
+    renderFeatures(d.features || []);
+    toast(`${name} ${on ? 'on' : 'off'}`);
+  } catch (e) {
+    $('#feat-error').textContent = e.message;
+    openFeatures();
+  }
+}
+async function openFeatures() {
+  const dlg = $('#featdlg');
+  if (!dlg) return;
+  $('#feat-error').textContent = '';
+  if (!dlg.open) dlg.showModal();
+  try { renderFeatures((await api('/api/features')).features || []); }
+  catch (e) { $('#feat-error').textContent = e.message; }
+}
+function wireFeatures() {
+  const b = $('#featbtn');
+  if (b) b.onclick = openFeatures;
+}
 function wireSched() {
   const b = $('#schedbtn');
   if (b) b.onclick = openSched;
@@ -7234,6 +7278,7 @@ async function start() {
   wireRigDialog();
   wireHubs();
   wireSched();
+  wireFeatures();
   wireModuleDialog();
   wireRail();
   wireLeftRail();

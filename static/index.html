@@ -69,6 +69,9 @@
       <button class="keysbtn" id="schedbtn" type="button"
               title="Scheduled jobs: turn them on, off, or delete them"
               aria-label="Scheduled jobs">◷</button>
+      <button class="keysbtn" id="featbtn" type="button"
+              title="Features: switch whole Corral features off and on"
+              aria-label="Features">⚑</button>
       <button class="keysbtn hide" id="pushbtn" type="button" title="Alerts on this device"
               aria-label="Alerts on this device">🔔</button>
       <div class="themes" id="themes"></div></div>
@@ -197,6 +200,21 @@
 
 <!-- Scheduled jobs (schedule.py): every job on one page. Off keeps the job
      and skips its runs; Delete takes two clicks, since there is no undo. -->
+<!-- Feature switches (features.py): off hides a feature's routes and skips
+     its background work; its data stays, so on again loses nothing. -->
+<dialog id="featdlg">
+  <form method="dialog" class="dlg sched">
+    <h2>Features</h2>
+    <p class="hint">Switch a feature off to live without it. Nothing is deleted;
+      switch it on again any time. Saved in <code>features-off.json</code>.</p>
+    <div id="feat-list" class="schedlist"></div>
+    <p class="hint err" id="feat-error"></p>
+    <menu>
+      <button value="cancel" class="btn">Close</button>
+    </menu>
+  </form>
+</dialog>
+
 <dialog id="scheddlg">
   <form method="dialog" class="dlg sched">
     <h2>Scheduled jobs</h2>

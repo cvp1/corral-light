@@ -37,6 +37,7 @@ import notify
 import webpush
 import sessions
 import dictate
+import features
 import worktrees
 from corral_core import edge
 
@@ -272,7 +273,8 @@ def _observe_once():
     # The module feed (docs/finops-module-plan.md §4.4): cheap when nothing changed.
     try:
         import module_feed
-        module_feed.tick(MGR)
+        if features.is_on("modules"):
+            module_feed.tick(MGR)
     except Exception:                              # noqa: BLE001
         _TICK["errors"] += 1
 
@@ -807,6 +809,14 @@ class Handler(BaseHTTPRequestHandler):
         if not user:
             return self._json({"error": "not paired"}, 401)
 
+        if p == "/api/features":
+            return self._json({"features": features.listing()})
+        off_feature = features.gated(p)
+        if off_feature:
+            return self._json({"error": f"{off_feature} is switched off by the operator "
+                                        f"(Features dialog, features-off.json)",
+                               "feature": off_feature}, 404)
+
         if p == "/api/hubs" or p.startswith("/api/hubs/"):
             return self._hubs_route("GET", p, q, None)
         if p == "/api/push/key":
@@ -1137,8 +1147,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "not paired"}, 401)
         if not self._same_origin():
             return self._json({"error": "cross-origin request refused"}, 403)
+        off_feature = features.gated(p)
+        if off_feature:
+            return self._json({"error": f"{off_feature} is switched off by the operator "
+                                        f"(Features dialog, features-off.json)",
+                               "feature": off_feature}, 404)
         if p == "/api/session/image":
             return self._image_upload()
+        if p == "/api/features":
+            try:
+                fb = self._body()
+                fb = fb if isinstance(fb, dict) else {}
+                return self._json({"features": features.set_on(
+                    str(fb.get("name") or ""), bool(fb.get("on")), str(fb.get("why") or ""))})
+            except ValueError as e:
+                return self._json({"error": str(e)[:300]}, 400)
         try:
             b = self._body()
             if isinstance(b, dict) and REMOTE.has(str(b.get("pane") or "")):
