@@ -162,7 +162,9 @@ for (const id of ['rig-list', 'rig-name', 'rig-replace', 'rig-save', 'rig-error'
 function palette(query, panes = [], archived = [], featOn = () => true) {
   let shown = null;
   const run = new Function('PAL', 'attachTarget', 'S', 'renderPalette', 'setTimeout',
-    'clearTimeout', 'api', 'featOn', `${fn('paletteResults')} return paletteResults;`)(
+    'clearTimeout', 'api', 'featOn',
+    `${(/^const PAL_SETTINGS = \[[\s\S]*?\n\];/m.exec(src) || ['const PAL_SETTINGS = [];'])[0]}
+     ${fn('paletteResults')} return paletteResults;`)(
     { seq: 0 }, () => null, { panes: new Map(panes.map(p => [p.id, p])), archived },
     rows => { shown = rows; }, () => 0, () => {}, async () => ({ hits: [] }), featOn);
   run(query);
@@ -172,6 +174,16 @@ for (const q of ['', 'rig', 'rigs', 'RIGS'])
   check(palette(q).some(x => x.kind === 'rigs'), `⌘K "${q}" has no Rigs row`);
 check(!palette('rigs', [], [], n => n !== 'rigs').some(x => x.kind === 'rigs'),
       '⌘K still offers Rigs with rigs switched off');
+/* Settings rows: every panel the footer used to hold is a ⌘K command. */
+for (const [q, btn] of [['settings', '#setbtn'], ['features', '#featbtn'], ['scheduled', '#schedbtn'],
+                        ['hubs', '#hubsbtn'], ['security', '#seckeysbtn'], ['alerts', '#pushbtn'],
+                        ['shortcuts', '#keysbtn'], ['cross-feed', '#crossfeed'], ['notifications', '#pushbtn']])
+  check(palette(q).some(x => x.kind === 'setting' && x.btn === btn), `⌘K "${q}" has no ${btn} row`);
+check(!palette('').some(x => x.kind === 'setting'), 'an empty ⌘K lists settings ahead of the panes');
+check(!palette('scheduled', [], [], n => n !== 'schedule').some(x => x.kind === 'setting'),
+      '⌘K offers Scheduled jobs with schedule switched off');
+for (const id of ['setbtn', 'setdlg', 'featbtn', 'schedbtn', 'hubsbtn', 'seckeysbtn', 'pushbtn', 'keysbtn'])
+  check(html.includes(`id="${id}"`), `index.html lacks #${id}`);
 // The control: a needle that matches nothing must not conjure the row.
 check(!palette('zzqx').some(x => x.kind === 'rigs'), '⌘K shows Rigs for a needle it does not match');
 

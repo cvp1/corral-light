@@ -39,6 +39,23 @@ class TheBrowserFilesLoad(unittest.TestCase):
                      flags=re.S)
         self.assertEqual(css.count("{"), css.count("}"), "style.css: unbalanced braces")
 
+    def test_retired_screens_stay_retired(self):
+        """The rooms, library, Today, Mail, Fleet, Delegates, status-bar, FinOps
+        and UI-stage screens left with the fleet modules, and their 178 CSS rules
+        with them (2026-12-09). A page that names one of their classes again is
+        bringing a screen back: restore its CSS on purpose, not by accident."""
+        retired = ("rooms roomnote fleet-objects laterbox libhome libq libres corpora librow "
+                   "abody backlinks stagebar statusbar today-row today-cols mailcard "
+                   "draftbox jobrow delrow finhero finchart uistage uirow").split()
+        page = "".join((ROOT / "static" / f).read_text(encoding="utf-8")
+                       for f in ("app.js", "index.html", "sw.js"))
+        css = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
+        for name in retired:
+            pat = r"(?<![\w-])" + re.escape(name) + r"(?![\w-])"
+            self.assertIsNone(re.search(pat, page), f"the page names retired .{name}")
+            self.assertIsNone(re.search(r"[.#]" + re.escape(name) + r"(?![\w-])", css),
+                              f"style.css styles retired .{name}")
+
     def test_every_selftest_passes(self):
         files = sorted(ROOT.glob("selftest_*.mjs"))
         self.assertGreater(len(files), 10)
