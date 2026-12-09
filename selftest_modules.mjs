@@ -225,7 +225,7 @@ await loadModules(PAL, async () => ({ modules: [
   { name: 42, title: 'bad name', enabled: true }] }), M.modText)();
 check(PAL.modules.length === 1 && PAL.modules[0].title === 'FinOps', 'enabled modules not listed alone');
 const run = new Function('PAL', 'attachTarget', 'S', 'renderPalette', 'setTimeout', 'clearTimeout', 'api',
-  'featOn', `${fn('paletteResults')} return paletteResults;`);
+  'featOn', `const PAL_SETTINGS = []; ${fn('paletteResults')} return paletteResults;`);
 const rowsFor = (q, featOn = () => true) => { let shown = [];
   run(PAL, () => null, { panes: new Map(), archived: [] }, r => { shown = r; }, () => 0, () => {},
       async () => ({ hits: [] }), featOn)(q); return shown.filter(r => r.kind === 'module'); };

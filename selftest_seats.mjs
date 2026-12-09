@@ -71,6 +71,7 @@ const run = new Function(
   'PAL_ACTIONS', 'paletteTranscripts', 'CORPUS_LABEL', 'setTimeout', 'clearTimeout', 'featOn', `
   ${(/^const SEARCH_PREFIX = .*$/m.exec(src) || [''])[0]}
   ${src.includes('function paletteNeedle(') ? fn('paletteNeedle') : ''}
+  const PAL_SETTINGS = [];
   ${fn('paletteResults')}
   return paletteResults;`)(
   S, PAL, rows => { rendered = rows; }, async () => ({ hits: [] }), () => ({ value: '' }),

@@ -4623,6 +4623,17 @@ function wireFeatures() {
   const b = $('#featbtn');
   if (b) b.onclick = openFeatures;
 }
+/* Settings: one labelled footer button opens a list whose rows are the old
+ * footer buttons (same ids, wired where they always were). A row closes the
+ * list first (capture, so before the row's own handler opens its dialog). */
+function wireSettings() {
+  const dlg = $('#setdlg'), b = $('#setbtn');
+  if (!dlg || !b) return;
+  b.onclick = () => { if (!dlg.open) dlg.showModal(); };
+  dlg.querySelector('.setlist').addEventListener('click', e => {
+    if (e.target.closest('.setrow') && dlg.open) dlg.close();
+  }, true);
+}
 function wireSched() {
   const b = $('#schedbtn');
   if (b) b.onclick = openSched;
@@ -5773,6 +5784,19 @@ function moduleWhen(iso) {
   return Number.isNaN(t.getTime()) ? 'last run: unknown time' : 'last run ' + t.toLocaleString();
 }
 
+/* ⌘K rows for Settings: label, the button it presses, extra words it answers
+ * to, and the feature (features.py) that must be on for it to show. */
+const PAL_SETTINGS = [
+  { label: 'Settings', btn: '#setbtn', also: 'preferences options' },
+  { label: 'Features — switch them off and on', btn: '#featbtn', also: 'toggle modules' },
+  { label: 'Scheduled jobs', btn: '#schedbtn', also: 'later schedule cron', feat: 'schedule' },
+  { label: 'Other hubs', btn: '#hubsbtn', also: 'peers machines' },
+  { label: 'Security keys', btn: '#seckeysbtn', also: 'yubikey passkey' },
+  { label: 'Alerts on this device', btn: '#pushbtn', also: 'notifications push' },
+  { label: 'Keyboard shortcuts', btn: '#keysbtn', also: 'keys help' },
+  { label: 'Cross-feed answers between panes', btn: '#crossfeed', also: 'crossfeed share' },
+];
+
 // The open module dialog. The ⌘K list lives in PAL.modules.
 const MOD = { open: null, timer: null };
 
@@ -6599,6 +6623,13 @@ function paletteResults(query) {
   // The Rigs verb, matched by its label.
   const rigsRow = { kind: 'rigs', label: 'Rigs · save or bring up your seats', sub: 'rigs' };
   if (featOn('rigs') && (!needle || rigsRow.label.toLowerCase().includes(needle))) rows.push(rigsRow);
+  // The Settings panel and each of its rows, by name; typed only, so an empty
+  // ⌘K still opens on the panes.
+  if (needle) for (const c of PAL_SETTINGS) {
+    if (c.feat && !featOn(c.feat)) continue;
+    if (c.label.toLowerCase().includes(needle) || c.also.includes(needle))
+      rows.push({ kind: 'setting', label: c.label, btn: c.btn, sub: 'settings' });
+  }
   // One row per enabled module; its title and summary are text, matched as text.
   // PAL.modules is filled by loadModules() with plain strings.
   for (const m of featOn('modules') ? PAL.modules || [] : []) {
@@ -6702,6 +6733,11 @@ function renderPalette(rows, needle, contentError) {
 
 async function activatePalette(row, newPane) {
   $('#palette').close();
+  if (row.kind === 'setting') {
+    const b = $(row.btn);
+    if (!b || b.classList.contains('hide')) return toast(`${row.label}: not available in this browser`, true);
+    return b.click();
+  }
   if (row.kind === 'action') return $('#new').click();
   if (row.kind === 'rigs') return openRigs();
   if (row.kind === 'module') return openModule(row.name);
@@ -7258,7 +7294,7 @@ function wirePush() {
     try {
       const how = pushSupport(window);
       if (how === 'install') return toast('On iPhone: Share → Add to Home Screen, open Corral from ' +
-                                          'the home screen, then tap 🔔', true);
+                                          'the home screen, then Settings → Alerts', true);
       if (!b.classList.contains('on')) return await pushOn();
       // On: one tap sends a test; a long answer turns them off.
       if (confirm('Alerts are on for this device.\n\nOK: send a test alert.\nCancel: turn alerts off.')) {
@@ -7303,6 +7339,7 @@ async function start() {
   wireHubs();
   wireSched();
   wireFeatures();
+  wireSettings();
   wireModuleDialog();
   wireRail();
   wireLeftRail();

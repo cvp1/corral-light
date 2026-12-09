@@ -60,22 +60,11 @@
     </div>
     <div id="roster" class="roster"></div>
     <div class="foot"><span id="conn" class="conn">connecting…</span>
-      <div class="foottools">
-        <button class="keysbtn" id="keysbtn" type="button" title="Keyboard shortcuts (?)"
-                aria-label="Keyboard shortcuts">?</button>
-        <button class="keysbtn" id="seckeysbtn" type="button" title="Security keys"
-                aria-label="Security keys">⚿</button>
-        <button class="keysbtn" id="hubsbtn" type="button" title="Other hubs: what they are working on"
-                aria-label="Other hubs">⇆</button>
-        <button class="keysbtn" id="schedbtn" data-feat="schedule" type="button"
-                title="Scheduled jobs: turn them on, off, or delete them"
-                aria-label="Scheduled jobs">◷</button>
-        <button class="keysbtn" id="featbtn" type="button"
-                title="Features: switch whole Corral features off and on"
-                aria-label="Features">⚑</button>
-        <button class="keysbtn hide" id="pushbtn" type="button" title="Alerts on this device"
-                aria-label="Alerts on this device">🔔</button>
-      </div>
+      <!-- One labelled door to the panels; each row below is the old footer button,
+           same id, so its wiring is unchanged (app.js wireSettings). -->
+      <button class="setbtn" id="setbtn" type="button"
+              title="Settings: features, scheduled jobs, hubs, keys, alerts, shortcuts"
+              aria-label="Settings"><span class="si">⚙</span><span class="long">Settings</span></button>
       <div class="themes" id="themes"></div></div>
   </aside>
 
@@ -204,6 +193,29 @@
      and skips its runs; Delete takes two clicks, since there is no undo. -->
 <!-- Feature switches (features.py): off hides a feature's routes and skips
      its background work; its data stays, so on again loses nothing. -->
+<dialog id="setdlg">
+  <form method="dialog" class="dlg sched">
+    <h2>Settings</h2>
+    <div class="setlist">
+      <button class="setrow" id="featbtn" type="button">
+        <span class="sg">⚑</span><span class="st">Features</span><span class="sd">switch whole Corral features off and on</span></button>
+      <button class="setrow" id="schedbtn" type="button" data-feat="schedule">
+        <span class="sg">◷</span><span class="st">Scheduled jobs</span><span class="sd">turn them on or off, or delete them</span></button>
+      <button class="setrow" id="hubsbtn" type="button">
+        <span class="sg">⇆</span><span class="st">Other hubs</span><span class="sd">what the paired hubs are working on; offer them work</span></button>
+      <button class="setrow" id="seckeysbtn" type="button">
+        <span class="sg">⚿</span><span class="st">Security keys</span><span class="sd">enroll a key for signing in</span></button>
+      <button class="setrow hide" id="pushbtn" type="button">
+        <span class="sg">🔔</span><span class="st">Alerts on this device</span><span class="sd">a notification when an agent needs you</span></button>
+      <button class="setrow" id="keysbtn" type="button">
+        <span class="sg">?</span><span class="st">Keyboard shortcuts</span><span class="sd">also the ? key</span></button>
+    </div>
+    <menu>
+      <button value="cancel" class="btn">Close</button>
+    </menu>
+  </form>
+</dialog>
+
 <dialog id="featdlg">
   <form method="dialog" class="dlg sched">
     <h2>Features</h2>
