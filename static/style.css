@@ -233,6 +233,11 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .foot{position:relative;padding:10px 14px;border-top:1px solid var(--line);display:flex;
   align-items:center;gap:8px;justify-content:space-between;overflow:visible}
 .themes{position:relative;display:flex;align-items:center}
+/* Panel buttons get their own row under status + appearance: six 24px glyphs
+   plus both of those overflow the 184px rail on one line. */
+.foot{flex-wrap:wrap;row-gap:9px}
+.foottools{display:flex;align-items:center;justify-content:space-between;gap:6px;
+  flex:1 0 100%;order:3}
 .appearance{display:flex;align-items:center;gap:5px;height:28px;padding:4px 7px;
   border:1px solid var(--line);border-radius:9px;background:var(--raise);color:var(--faint)}
 .appearance:hover{border-color:var(--line2);color:var(--ink)}
@@ -1088,6 +1093,8 @@ body:has(> .statusbar) .app{height:calc(100vh - 27px);height:calc(100dvh - 27px)
   .rail.left > :not(.foot){display:none}
   .rail.left .foot{padding:0;border:0;background:none}
   .rail.left .conn{display:none}
+  .rail.left .foot{flex-wrap:nowrap}
+  .rail.left .foottools{flex:none;order:0}
   .rail.left .theme-menu{position:absolute;top:calc(100% + 8px);bottom:auto;right:0;
     width:min(260px,calc(100vw - 24px));max-height:calc(100vh - 76px);max-height:calc(100dvh - 76px)}
   .rooms{min-height:49px;padding:7px 92px 7px 9px;scrollbar-width:none}
@@ -1470,6 +1477,7 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
     box-shadow:0 0 0 2px var(--panel)}
   .app.lshut .rit .badge{position:absolute;top:-2px;right:-3px;padding:0 4px;font-size:9.5px}
   .app.lshut .foot{flex-direction:column;gap:8px;padding:10px 0}
+  .app.lshut .foottools{flex-direction:column;flex:none;order:0;gap:8px}
   .app.lshut .conn{font-size:0;width:7px;height:7px;border-radius:50%;background:var(--faint)}
   .app.lshut .conn.on{background:var(--sage)}
   .app.lshut .conn.off{background:var(--rust)}
