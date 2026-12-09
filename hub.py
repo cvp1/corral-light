@@ -290,6 +290,11 @@ def _observe_once():
             module_feed.tick(MGR)
     except Exception:                              # noqa: BLE001
         _TICK["errors"] += 1
+    # A card nobody answered gets one more alert (remind_due).
+    try:
+        _remind_once()
+    except Exception:                              # noqa: BLE001
+        _TICK["errors"] += 1
 
 
 # ── needs-you, off the glass ─────────────────────────────────────────────────
@@ -383,6 +388,61 @@ def _notify_check(pane_id):
         _push_now()
     shown, why = notify.desktop(f"Corral Light — {title}", body)
     return shown, why
+
+
+# ── one reminder per unanswered card ────────────────────────────────────────
+# The first alert is one push; a phone in a pocket misses it and nothing asks
+# again, so an agent can sit blocked for an hour (UX-4, 2026-12-09). A card
+# still waiting REMIND_AFTER_S after the hub first saw it gets ONE more alert,
+# never a second. Quiet hours hold it: a card still waiting when they end is
+# reminded then, which is also how an overnight ask reaches the morning.
+# In memory: a restart starts every wait over, which only delays a reminder.
+REMIND_AFTER_S = 15 * 60
+_REMIND = {"first": {}, "done": set()}
+
+
+def waiting_cards(pane):
+    """(key, what) for each card on a pane that blocks on the operator."""
+    out = []
+    for rid, req in dict(getattr(pane, "pending", None) or {}).items():
+        g = (req or {}).get("_gate") or {}
+        tc = (req or {}).get("toolCall") or {}
+        out.append((f"{pane.id}:perm:{g.get('card') or rid}",
+                    f"permission: {tc.get('title') or tc.get('kind') or 'a tool call'}"))
+    q = getattr(pane, "question", None) or {}
+    if q.get("text"):
+        out.append((f"{pane.id}:q:{q.get('at')}", str(q["text"])[:200]))
+    return out
+
+
+def remind_due(panes, now, state, quiet):
+    """The cards due their one reminder: waiting REMIND_AFTER_S or more since
+    first seen, not yet reminded, outside quiet hours. Marks them reminded.
+    Forgets cards no longer waiting, so `state` is bounded by the live cards.
+    Returns [(pane, key, what, minutes)]."""
+    live, due = set(), []
+    for p in panes:
+        for key, what in waiting_cards(p):
+            live.add(key)
+            first = state["first"].setdefault(key, now)
+            if quiet or key in state["done"] or now - first < REMIND_AFTER_S:
+                continue
+            state["done"].add(key)
+            due.append((p, key, what, int((now - first) // 60)))
+    for key in [k for k in state["first"] if k not in live]:
+        del state["first"][key]
+    state["done"] &= live
+    return due
+
+
+def _remind_once(now=None):
+    now = time.time() if now is None else now
+    for p, _key, what, mins in remind_due(list(MGR.panes.values()), now, _REMIND,
+                                          notify.quiet_now()):
+        title = f"{getattr(p, 'title', None) or p.id} still needs you ({mins} min)"
+        webpush.remember(p.id, "reminder", title, what)
+        _push_now()
+        notify.desktop(f"Corral Light — {title}", what)
 
 
 def _notify_schedule_miss(job):

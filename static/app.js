@@ -3763,6 +3763,29 @@ function setTitle(panes) {
   document.title = need ? `${need} need you · Corral`
                  : turn ? `${turn} your turn · Corral`
                  : 'Corral';
+  setBadge(need > 0);
+}
+/* The tab's icon carries a red dot while something needs you: a pinned or
+ * crowded tab hides its title. Built once from icon.svg's own text; until it
+ * loads (or if it cannot) the plain icon stays. */
+const ICON = { dot: null, on: null, loading: false };
+async function setBadge(on) {
+  if (ICON.on === on) return;
+  ICON.on = on;
+  const link = document.querySelector('link[rel="icon"]');
+  if (!link) return;
+  if (on && !ICON.dot) {
+    if (ICON.loading) return;
+    ICON.loading = true;
+    try {
+      const r = await fetch('/static/icon.svg');
+      const svg = await r.text();
+      ICON.dot = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('</svg>',
+        '<circle cx="78" cy="22" r="20" fill="#e5484d" stroke="#1d1a16" stroke-width="5"/></svg>'));
+    } catch { ICON.loading = false; ICON.on = null; return; }
+    ICON.loading = false;
+  }
+  link.href = ICON.on && ICON.dot ? ICON.dot : '/static/icon.svg';
 }
 
 function render() {
