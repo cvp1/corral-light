@@ -1925,7 +1925,7 @@ function ctxActions(p) {
   const cmd = (p.commands || []).find(c => String(c.name || '').toLowerCase() === 'compact');
   if (cmd) out.push({ kind: 'compact', text: '/' + cmd.name,
                       label: p.state === 'busy' ? 'Compact after this turn' : 'Compact now' });
-  out.push({ kind: 'carry', label: 'Carry to a fresh pane…' });
+  if (featOn('port')) out.push({ kind: 'carry', label: 'Carry to a fresh pane…' });
   return out;
 }
 
@@ -2008,7 +2008,7 @@ function openPaneMenu(p, at) {
     on ? S.detail.delete(p.id) : S.detail.add(p.id);
     saveDetail(); render();
   }, { on, title: on ? 'click to collapse tool calls' : 'expand every tool call and thought' });
-  if (p.worktree && p.worktree.phase === 'active') {
+  if (p.worktree && p.worktree.phase === 'active' && featOn('worktrees')) {
     item('Review changes…', () => openReview(p), { key: 'r' });
   }
   if (!isTerm(p) && !p.remote) item('Ask a panel…', () => openPanel(p),
@@ -2017,7 +2017,7 @@ function openPaneMenu(p, at) {
 
   if (!isTerm(p) && !p.worktree) item('Changes in this folder…', () => openChanges(p),
                         { title: 'what changed since the last commit, read only' });
-  if (!isTerm(p)) item('Carry to a fresh pane…', () => openPort(p),
+  if (!isTerm(p) && featOn('port')) item('Carry to a fresh pane…', () => openPort(p),
                         { title: 'start a new pane, on any agent, that reads this transcript' });
   if (!isNarrow()) item(S.wide === p.id ? 'Back to the whole wall' : 'Focus — this pane alone',
                         () => toggleWide(p), { key: 'f', on: S.wide === p.id });
@@ -2277,7 +2277,7 @@ function reviewKey(e, target, dialogOpen) {
 function anyDialogOpen() { return !!document.querySelector('dialog[open]'); }
 function reviewTarget() {
   const p = S.panes.get(S.focus);
-  return p && p.worktree && p.worktree.phase === 'active' ? p : null;
+  return p && p.worktree && p.worktree.phase === 'active' && featOn('worktrees') ? p : null;
 }
 
 /* One file's unified patch as hunks of numbered lines. Pure (Node selftest). */
@@ -3971,7 +3971,7 @@ function render() {
   }
 
   // Scheduled jobs, plus failed or missed one-shots kept until dismissed.
-  const jobs = S.schedule || [];
+  const jobs = featOn('schedule') ? S.schedule || [] : [];
   if (jobs.length) {
     const lab = el('div', 'lab clicky', `Scheduled · ${jobs.length}`);
     lab.title = 'open the Scheduled jobs page: turn jobs on, off, or delete them';
@@ -4217,7 +4217,7 @@ function render() {
   // the end" pane: its edits ran without cards, so this card is the approval
   // and blocks (counted by blockedCount), with no Not now.
   let quiet = 0;
-  const wtCards = wtRailCards(panes, wtSeen());
+  const wtCards = featOn('worktrees') ? wtRailCards(panes, wtSeen()) : [];
   // Turns that ended on the operator: quiet, oldest first, past the idle decay.
   const waits = waitingTurns(panes, waitSeen(), Date.now(), new Set(wtCards.map(p => p.id)));
   if (waits.length) {
@@ -4579,6 +4579,26 @@ function renderFeatures(list) {
   const box = $('#feat-list');
   if (!box) return;
   box.replaceChildren(...list.map(featRow));
+  applyFeatOff(list.filter(f => !f.on).map(f => f.name));
+}
+/* Switched-off features (features.py) leave the wall: a `feat-off-<name>` class
+ * on <html> hides the static controls marked data-feat="<name>" (style.css), and
+ * featOn() keeps the built ones (menus, ⌘K rows, rail cards) from being made.
+ * The hub refuses their routes either way; this is only what you see. */
+function featOn(name) { return !(S.featOff && S.featOff.has(name)); }
+function applyFeatOff(names) {
+  const next = new Set(names || []);
+  const same = S.featOff && next.size === S.featOff.size && [...next].every(n => S.featOff.has(n));
+  S.featOff = next;
+  const root = document.documentElement;
+  for (const c of [...root.classList]) if (c.startsWith('feat-off-')) root.classList.remove(c);
+  for (const n of next) root.classList.add('feat-off-' + n);
+  // A hidden field never rides along on Start.
+  if (next.has('schedule') && $('#f-when')) $('#f-when').value = '';
+  // The hub blanks an off feature's data (schedule, module notices) in the
+  // full state: re-read it rather than filter here.
+  if (!same && S.featSeen) refresh().catch(() => {});
+  S.featSeen = true;
 }
 async function featAct(name, on) {
   $('#feat-error').textContent = '';
@@ -5166,6 +5186,7 @@ async function refresh() {
   if ('agents' in d) S.agents = d.agents || [];
   if ('claudeAuth' in d) S.claudeAuth = d.claudeAuth || null;
   if ('moduleNotices' in d) S.moduleNotices = d.moduleNotices || null;
+  if ('featuresOff' in d) applyFeatOff(d.featuresOff);
   S.claudeLogin = d.claudeLogin || null;
   S.agentGroups = d.agentGroups || S.agentGroups || {};
   S.catalog = d.catalog || S.catalog || {};
@@ -6137,7 +6158,7 @@ function wireDialog() {
     if (posture) localStorage.setItem('corral.posture', posture);
     const common = { agent: dlg._chosenAgent(), cwd,
                      model: $('#f-model').value, effort: $('#f-effort').value,
-                     role: $('#f-role').value };
+                     role: featOn('rigs') ? $('#f-role').value : '' };
     const task = $('#f-task').value.trim(), doneWhen = $('#f-done').value.trim();
     if (task) { common.task = task; if (doneWhen) common.doneWhen = doneWhen; }
     const rh = dlg._remoteHost && dlg._remoteHost();
@@ -6153,8 +6174,9 @@ function wireDialog() {
     // "none".
     if (posture) common.posture = posture;
     // Own branch: only when checked, visible, and probed for this folder and lane.
-    const raeOn = !$('#rae-check').classList.contains('hide') && $('#f-rae').checked;
-    const wtPick = wtSubmit(dlg._wt, $('#f-wt').checked, cwd, common.agent, raeOn);
+    const wtOn = featOn('worktrees');
+    const raeOn = wtOn && !$('#rae-check').classList.contains('hide') && $('#f-rae').checked;
+    const wtPick = wtSubmit(dlg._wt, wtOn && $('#f-wt').checked, cwd, common.agent, raeOn);
     if (dlg._wt && dlg._wt.checkbox && dlg._wt.cwd === cwd) {
       wtRemember(dlg._wt.top, $('#f-wt').checked);
       if ($('#f-wt').checked && !$('#rae-check').classList.contains('hide'))
@@ -6571,15 +6593,15 @@ function paletteResults(query) {
   if (!needle || 'new conversation'.includes(needle)) {
     rows.push({ kind: 'action', label: 'New conversation', sub: 'action' });
   }
-  if (!needle || 'what the agents did digest'.includes(needle)) {
+  if (featOn('transcripts') && (!needle || 'what the agents did digest'.includes(needle))) {
     rows.push({ kind: 'digest', label: 'What the agents did — last 24h', sub: 'digest' });
   }
   // The Rigs verb, matched by its label.
   const rigsRow = { kind: 'rigs', label: 'Rigs · save or bring up your seats', sub: 'rigs' };
-  if (!needle || rigsRow.label.toLowerCase().includes(needle)) rows.push(rigsRow);
+  if (featOn('rigs') && (!needle || rigsRow.label.toLowerCase().includes(needle))) rows.push(rigsRow);
   // One row per enabled module; its title and summary are text, matched as text.
   // PAL.modules is filled by loadModules() with plain strings.
-  for (const m of PAL.modules || []) {
+  for (const m of featOn('modules') ? PAL.modules || [] : []) {
     if (!needle || m.title.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle)
         || m.summary.toLowerCase().includes(needle)) {
       rows.push({ kind: 'module', label: m.title, name: m.name, sub: 'module',
@@ -6613,7 +6635,9 @@ function paletteResults(query) {
     // Notes and pane transcripts are searched separately; either may fail alone.
     const [d, t] = await Promise.all([
       api('/api/search?q=' + encodeURIComponent(needle)).catch(() => ({ hits: [] })),
-      api('/api/session/search?q=' + encodeURIComponent(needle)).catch(() => ({ hits: [] }))]);
+      featOn('transcripts')
+        ? api('/api/session/search?q=' + encodeURIComponent(needle)).catch(() => ({ hits: [] }))
+        : { hits: [] }]);
     if (seq !== PAL.seq) return;
     const hits = (d.hits || []).map(h => ({
       kind: 'content', label: h.title, id: h.id,

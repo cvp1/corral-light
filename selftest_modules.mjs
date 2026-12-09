@@ -225,10 +225,11 @@ await loadModules(PAL, async () => ({ modules: [
   { name: 42, title: 'bad name', enabled: true }] }), M.modText)();
 check(PAL.modules.length === 1 && PAL.modules[0].title === 'FinOps', 'enabled modules not listed alone');
 const run = new Function('PAL', 'attachTarget', 'S', 'renderPalette', 'setTimeout', 'clearTimeout', 'api',
-  `${fn('paletteResults')} return paletteResults;`);
-const rowsFor = q => { let shown = [];
+  'featOn', `${fn('paletteResults')} return paletteResults;`);
+const rowsFor = (q, featOn = () => true) => { let shown = [];
   run(PAL, () => null, { panes: new Map(), archived: [] }, r => { shown = r; }, () => 0, () => {},
-      async () => ({ hits: [] }))(q); return shown.filter(r => r.kind === 'module'); };
+      async () => ({ hits: [] }), featOn)(q); return shown.filter(r => r.kind === 'module'); };
+check(rowsFor('fin', n => n !== 'modules').length === 0, 'module rows shown with modules switched off');
 check(rowsFor('').length === 1 && rowsFor('fin').length === 1 && rowsFor('cost').length === 1,
       '⌘K has no FinOps row');
 check(rowsFor('zzqx').length === 0, '⌘K shows a module for a needle it does not match');

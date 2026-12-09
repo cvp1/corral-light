@@ -110,9 +110,41 @@ class TheHubRoutes(unittest.TestCase):
         self.assertEqual(st, 401)
         self.assertTrue(features.is_on("port"))
 
+    def test_state_reports_switched_off_features(self):
+        st, d = self.req("GET", "/api/state?full=1")
+        self.assertEqual(st, 200)
+        self.assertEqual(d.get("featuresOff"), [])          # control: all on
+        self.req("POST", "/api/features", {"name": "port", "on": False})
+        st, d = self.req("GET", "/api/state?full=1")
+        self.assertEqual(d.get("featuresOff"), ["port"])
+        self.assertIsInstance(d.get("schedule"), list)
+        self.req("POST", "/api/features", {"name": "schedule", "on": False})
+        self.req("POST", "/api/features", {"name": "modules", "on": False})
+        st, d = self.req("GET", "/api/state?full=1")
+        self.assertEqual(d.get("featuresOff"), ["modules", "port", "schedule"])
+        self.assertEqual(d.get("schedule"), [])             # its data leaves the wall too
+        self.assertIsNone(d.get("moduleNotices"))
+
     def test_unknown_feature_is_a_400(self):
         st, d = self.req("POST", "/api/features", {"name": "nope", "on": False})
         self.assertEqual(st, 400)
+
+
+class TheWallHidesSwitchedOffFeatures(unittest.TestCase):
+    """Every switchable feature has a hiding rule, and the page only marks real ones."""
+    STATIC = Path(__file__).resolve().parent / "static"
+
+    def test_every_feature_is_hidden_somewhere(self):
+        import re
+        css = (self.STATIC / "style.css").read_text()
+        js = (self.STATIC / "app.js").read_text()
+        html = (self.STATIC / "index.html").read_text()
+        for name in features.FEATURES:
+            self.assertIn(f'.feat-off-{name} [data-feat="{name}"]', css, name)
+            self.assertTrue(f"featOn('{name}')" in js or f'data-feat="{name}"' in html, name)
+        marked = set(re.findall(r'data-feat="([^"]+)"', html))
+        self.assertTrue(marked)
+        self.assertLessEqual(marked, set(features.FEATURES))
 
 
 if __name__ == "__main__":

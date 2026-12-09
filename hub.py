@@ -1035,7 +1035,12 @@ class Handler(BaseHTTPRequestHandler):
             # Module notices for the rail (plan §4.7): host-wide, so the full
             # document only, like claudeAuth; a poller's delta never has them.
             if not out.get("light"):
-                out["moduleNotices"] = modules.notices()
+                out["moduleNotices"] = modules.notices() if features.is_on("modules") else None
+                # Switched-off features (features.py), so the page hides their
+                # controls; the gate above still refuses their routes.
+                out["featuresOff"] = sorted(features.off())
+                if not features.is_on("schedule"):
+                    out["schedule"] = []
                 # Paired hubs this one may drive, with their lanes (the picker).
                 out["remoteHosts"] = REMOTE.hosts()
             # Which checkout and commit this process serves (`corral-light update`).
