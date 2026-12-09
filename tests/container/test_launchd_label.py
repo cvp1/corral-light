@@ -11,6 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+# Before anything imports sessions or hub (STATE binds at import): never the live store.
+from testkit.scratch import default_state  # noqa: E402
+default_state()
 
 import diagnose      # noqa: E402
 import install_service  # noqa: E402
