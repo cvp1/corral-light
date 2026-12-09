@@ -1433,3 +1433,8 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
   cursor:pointer;font-size:15px;line-height:1}
 .composer .dictate:hover{border-color:var(--ember)}
 .composer .dictate.on{background:#c0392b;border-color:#c0392b}
+
+/* A destructive button armed by its first click (app.js armOrAct): it says
+   what the second click does, in the colour of a loss. */
+.x.close.armed,.rit .a.armed{width:auto;padding:0 6px;color:var(--rust);
+  border-color:var(--rust);font-size:11px;opacity:1}

@@ -609,5 +609,29 @@ for (const id of ['mobile-panes', 'mobile-pane', 'mobile-new', 'mobile-search', 
   void rl;
 }
 
+/* ── confirm once: a destructive button arms, then acts ─────────────── */
+{
+  let now = 1000, renders = 0;
+  const realNow = Date.now; Date.now = () => now;
+  const ARMED = new Map();
+  const g = { ARMED, ARM_MS: 4000, scheduleRender: () => { renders++; }, setTimeout: () => 0 };
+  const armOrAct = load('armOrAct', ['isArmed'], g);
+  const isArmed = load('isArmed', [], g);
+  eq(armOrAct('close:a'), false, 'ARM-1 the first click only arms');
+  eq(isArmed('close:a'), true, 'ARM-1 and the button shows it is armed');
+  eq(isArmed('close:b'), false, 'ARM-1 arming one pane arms no other');
+  now += 1000;
+  eq(armOrAct('close:a'), true, 'ARM-2 a second click in time acts');
+  eq(ARMED.has('close:a'), false, 'ARM-2 acting disarms');
+  armOrAct('close:a'); now += 4001;
+  eq(armOrAct('close:a'), false, 'ARM-3 a click after the window re-arms, never acts');
+  check(renders >= 2, 'ARM-1 arming repaints so the face changes');
+  Date.now = realNow;
+  const head = fn('paneHead');
+  check(/if \(!armOrAct\('close:' \+ p\.id\)\) return;/.test(head),
+        'ARM-4 the pane ✕ closes only through armOrAct');
+  check(!/confirm\(/.test(fn('wirePush')), 'ARM-5 alerts no longer use an OK/Cancel box');
+}
+
 if (bad) { console.error(`${bad} failure(s)`); process.exit(1); }
-console.log('OK — daily driver: code-block Copy, the context control, drafts and history, focus mode and Alt+N, the phone bar, device alerts, carry model pick, the now-line, task-first New, New follows your pane, Next up, the quiet shelf, the question once, header weight, pasted images, Ask a panel, folder changes, @ mentions, the turn meter');
+console.log('OK — daily driver: code-block Copy, the context control, drafts and history, focus mode and Alt+N, the phone bar, device alerts, carry model pick, the now-line, task-first New, New follows your pane, Next up, the quiet shelf, the question once, header weight, pasted images, Ask a panel, folder changes, @ mentions, the turn meter, confirm once');
