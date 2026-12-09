@@ -273,6 +273,8 @@ class StructuralIndependence(unittest.TestCase):
                          "/api/search",
                          # The lane list alone, for consult (PERF-REVIEW-2026-10-04 item 2).
                          "/api/lanes",
+                         # Feature switches (features.py): list and flip, exact path only.
+                         "/api/features",
                          # Starts the vendor's login for the Live tab's Claude lane; exact path only.
                          "/api/claude/login",
                          # The installed modules' list (module seam, 2026-10-07).
@@ -4195,6 +4197,7 @@ from test_vendor_errors import (TheDetector, ConsultOk,  # noqa: F401,E402
                                 PanelRefusesVendorErrors)
 from test_stop_and_clear import *                # noqa: F401,F403,E402
 from test_worktrees import *                     # noqa: F401,F403,E402
+from test_features import *                      # noqa: F401,F403,E402
 # 2026-09-30: the Claude login foreseen (claude_auth) and survived (auth_sweep).
 from test_claude_auth import *                   # noqa: F401,F403,E402
 from test_dictate import *                       # noqa: F401,F403,E402

@@ -311,6 +311,9 @@ def worktree_refusal(agent):
     """Why `agent` cannot start on its own branch here, or None."""
     if os.environ.get("CORRAL_LIGHT_WORKTREES_ENABLED", "1") == "0":
         return "own branches are switched off (CORRAL_LIGHT_WORKTREES_ENABLED=0)"
+    import features
+    if not features.is_on("worktrees"):
+        return "own branches are switched off (Features dialog, features-off.json)"
     if agent.startswith("host:"):
         return "remote lanes ignore the folder, so they cannot use an own branch"
     if agent == "ollama":
