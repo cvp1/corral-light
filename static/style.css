@@ -236,6 +236,10 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 /* Panel buttons get their own row under status + appearance: six 24px glyphs
    plus both of those overflow the 184px rail on one line. */
 .foot{flex-wrap:wrap;row-gap:9px}
+/* A switched-off feature's static controls (app.js applyFeatOff). */
+.feat-off-modules [data-feat="modules"],.feat-off-worktrees [data-feat="worktrees"],
+.feat-off-rigs [data-feat="rigs"],.feat-off-schedule [data-feat="schedule"],
+.feat-off-transcripts [data-feat="transcripts"],.feat-off-port [data-feat="port"]{display:none!important}
 .foottools{display:flex;align-items:center;justify-content:space-between;gap:6px;
   flex:1 0 100%;order:3}
 .appearance{display:flex;align-items:center;gap:5px;height:28px;padding:4px 7px;

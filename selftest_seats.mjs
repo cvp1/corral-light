@@ -68,13 +68,13 @@ let rendered = [];
 const PAL = { sel: 0, rows: [], t: null, seq: 0 };
 const run = new Function(
   'S', 'PAL', 'renderPalette', 'api', '$', 'attachTarget', 'ROOMS_STATIC',
-  'PAL_ACTIONS', 'paletteTranscripts', 'CORPUS_LABEL', 'setTimeout', 'clearTimeout', `
+  'PAL_ACTIONS', 'paletteTranscripts', 'CORPUS_LABEL', 'setTimeout', 'clearTimeout', 'featOn', `
   ${(/^const SEARCH_PREFIX = .*$/m.exec(src) || [''])[0]}
   ${src.includes('function paletteNeedle(') ? fn('paletteNeedle') : ''}
   ${fn('paletteResults')}
   return paletteResults;`)(
   S, PAL, rows => { rendered = rows; }, async () => ({ hits: [] }), () => ({ value: '' }),
-  () => null, [], [], () => {}, {}, () => 0, () => {});
+  () => null, [], [], () => {}, {}, () => 0, () => {}, () => true);
 
 for (const q of ['revi', '@revi', 'REVIEWER']) {
   run(q);

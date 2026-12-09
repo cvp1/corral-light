@@ -60,6 +60,19 @@ def _boot_commit():
 BOOT_COMMIT = _boot_commit()
 
 
+def feature_fields(out, path=None):
+    """Switched-off features (features.py) in the full state: their names, so the
+    page hides their controls, and their data blanked so nothing of theirs is
+    drawn. The route gate still refuses them; this is only what the page sees."""
+    off = features.off(path)
+    out["featuresOff"] = sorted(off)
+    if "schedule" in off:
+        out["schedule"] = []
+    if "modules" in off:
+        out["moduleNotices"] = None
+    return out
+
+
 def _safe_static_path(rel):
     """Resolve `rel` under STATIC; None if it escapes (path-wise, not by
     string prefix, so a sibling like `static-secret/` cannot match)."""
@@ -1035,7 +1048,8 @@ class Handler(BaseHTTPRequestHandler):
             # Module notices for the rail (plan §4.7): host-wide, so the full
             # document only, like claudeAuth; a poller's delta never has them.
             if not out.get("light"):
-                out["moduleNotices"] = modules.notices()
+                out["moduleNotices"] = modules.notices() if features.is_on("modules") else None
+                feature_fields(out)
                 # Paired hubs this one may drive, with their lanes (the picker).
                 out["remoteHosts"] = REMOTE.hosts()
             # Which checkout and commit this process serves (`corral-light update`).

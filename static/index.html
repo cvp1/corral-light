@@ -67,7 +67,7 @@
                 aria-label="Security keys">⚿</button>
         <button class="keysbtn" id="hubsbtn" type="button" title="Other hubs: what they are working on"
                 aria-label="Other hubs">⇆</button>
-        <button class="keysbtn" id="schedbtn" type="button"
+        <button class="keysbtn" id="schedbtn" data-feat="schedule" type="button"
                 title="Scheduled jobs: turn them on, off, or delete them"
                 aria-label="Scheduled jobs">◷</button>
         <button class="keysbtn" id="featbtn" type="button"
@@ -119,9 +119,9 @@
     <p class="hint" id="newfrom"></p>
     <details id="f-cfg"><summary id="f-cfgsum">settings</summary>
     <!-- A role presets lane / effort / posture; its instructions ride ahead of the task. -->
-    <label>Role<select id="f-role"><option value="">None</option></select></label>
+    <label data-feat="rigs">Role<select id="f-role"><option value="">None</option></select></label>
     <!-- Rigs: seated panes saved by name. -->
-    <button type="button" class="btn" id="rigsbtn">Rigs…</button>
+    <button type="button" class="btn" id="rigsbtn" data-feat="rigs">Rigs…</button>
     <p class="hint" id="rolehint"></p>
     <!-- Shown when a paired hub lets this one drive it (drive_remote.py). -->
     <label id="machinerow" class="hide">Machine<select id="f-machine"></select></label>
@@ -138,7 +138,7 @@
     <datalist id="cwdlist"></datalist>
     <!-- Own branch: filled by the probe (wtRowModel); hidden outside a git repo and
          for lanes that cannot take one. A refusal replaces the checkbox. -->
-    <div id="wtrow" class="wtrow hide">
+    <div id="wtrow" class="wtrow hide" data-feat="worktrees">
       <label class="checkrow" id="wt-check"><input type="checkbox" id="f-wt">
         Own branch <span id="wt-cut" class="wtcut"></span></label>
       <!-- Review at the end (10x UX Part B): under a ticked Own branch only. -->
@@ -162,7 +162,7 @@
     </details>
     <!-- With a time set, Start arms the conversation instead of opening it; the
          task above is what it will be asked. -->
-    <details id="f-later"><summary>Later…</summary>
+    <details id="f-later" data-feat="schedule"><summary>Later…</summary>
       <label>Start at<input id="f-when" type="datetime-local"></label>
       <label>Repeat<select id="f-repeat"><option value="">once</option>
         <option value="daily">daily</option><option value="weekly">weekly</option></select></label>

@@ -70,13 +70,15 @@ check(/@media \(hover:none\)\{\.codecopy/.test(css), 'T-DD-1 touch screens alway
 
 /* ── T-DD-2: the context control ─────────────────────────────────────── */
 const isTerm = p => (p.agent || '').startsWith('host:');
-const ctxActions = load('ctxActions', [], { isTerm });
+const ctxActions = load('ctxActions', [], { isTerm, featOn: () => true });
 const kinds = p => ctxActions(p).map(a => a.kind);
 eq(kinds({ agent: 'claude', state: 'ready', commands: [{ name: 'compact' }] }), ['compact', 'carry'],
    'T-DD-2 an agent that advertises compact offers it, and Carry');
 eq(kinds({ agent: 'codex', state: 'ready', commands: [{ name: 'review' }] }), ['carry'],
    'T-DD-2 no compact is assumed for a lane that does not advertise one');
 eq(kinds({ agent: 'codex', state: 'ready' }), ['carry'], 'T-DD-2 no commands list: Carry only');
+eq(load('ctxActions', [], { isTerm, featOn: n => n !== 'port' })({ agent: 'codex', state: 'ready' })
+     .map(a => a.kind), [], 'T-DD-2 port switched off: no Carry (features.py)');
 eq(ctxActions({ agent: 'claude', state: 'busy', commands: [{ name: 'Compact' }] })[0],
    { kind: 'compact', text: '/Compact', label: 'Compact after this turn' },
    'T-DD-2 on a busy pane compact says it queues, and sends the name as advertised');

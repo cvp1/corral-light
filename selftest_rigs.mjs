@@ -159,17 +159,19 @@ check(html.includes('<dialog id="rigdlg">'), 'no rig dialog in index.html');
 for (const id of ['rig-list', 'rig-name', 'rig-replace', 'rig-save', 'rig-error', 'rig-out'])
   check(html.includes(`id="${id}"`), `index.html lacks #${id}`);
 
-function palette(query, panes = [], archived = []) {
+function palette(query, panes = [], archived = [], featOn = () => true) {
   let shown = null;
   const run = new Function('PAL', 'attachTarget', 'S', 'renderPalette', 'setTimeout',
-    'clearTimeout', 'api', `${fn('paletteResults')} return paletteResults;`)(
+    'clearTimeout', 'api', 'featOn', `${fn('paletteResults')} return paletteResults;`)(
     { seq: 0 }, () => null, { panes: new Map(panes.map(p => [p.id, p])), archived },
-    rows => { shown = rows; }, () => 0, () => {}, async () => ({ hits: [] }));
+    rows => { shown = rows; }, () => 0, () => {}, async () => ({ hits: [] }), featOn);
   run(query);
   return shown || [];
 }
 for (const q of ['', 'rig', 'rigs', 'RIGS'])
   check(palette(q).some(x => x.kind === 'rigs'), `⌘K "${q}" has no Rigs row`);
+check(!palette('rigs', [], [], n => n !== 'rigs').some(x => x.kind === 'rigs'),
+      '⌘K still offers Rigs with rigs switched off');
 // The control: a needle that matches nothing must not conjure the row.
 check(!palette('zzqx').some(x => x.kind === 'rigs'), '⌘K shows Rigs for a needle it does not match');
 
