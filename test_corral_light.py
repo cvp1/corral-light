@@ -250,6 +250,8 @@ class StructuralIndependence(unittest.TestCase):
                          "/api/search",
                          # The lane list alone, for consult (PERF-REVIEW-2026-10-04 item 2).
                          "/api/lanes",
+                         # Feature switches (features.py): list and flip, exact path only.
+                         "/api/features",
                          # Starts the vendor's login for the Live tab's Claude lane; exact path only.
                          "/api/claude/login",
                          # The installed modules' list (module seam, 2026-10-07).

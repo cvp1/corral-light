@@ -4560,12 +4560,12 @@ function openSched() {
   loadHostJobs().then(() => renderSched());
 }
 /* ── feature switches (features.py) ─────────────────────────────────────── */
-function featRow(f, act) {
+function featRow(f) {
   const row = el('div', 'schedrow' + (f.on ? '' : ' paused'));
   const sw = el('label', 'schedsw');
   const box = el('input'); box.type = 'checkbox'; box.checked = !!f.on;
   box.setAttribute('aria-label', `${f.label}: on`);
-  box.onchange = () => act(f.name, box.checked);
+  box.onchange = () => featAct(f.name, box.checked);
   sw.append(box, el('span', 'knob'), el('span', 'swtxt', f.on ? 'on' : 'off'));
   sw.title = f.on ? 'on: turn it off to live without it' : 'off: ' + (f.why || 'switched off');
   row.appendChild(sw);
@@ -4578,7 +4578,7 @@ function featRow(f, act) {
 function renderFeatures(list) {
   const box = $('#feat-list');
   if (!box) return;
-  box.replaceChildren(...list.map(f => featRow(f, featAct)));
+  box.replaceChildren(...list.map(featRow));
 }
 async function featAct(name, on) {
   $('#feat-error').textContent = '';
