@@ -46,7 +46,11 @@ restart does not end it. Python 3.9+, no third-party packages, no build step.
 ## Commands
 
 ```sh
-# One module's tests (pick by what imports the code you changed):
+# The tests your change's dependencies select (import graph + named paths):
+python3 tests/affected.py --why          # list them, with what pulled each in
+python3 tests/affected.py --run          # and run them
+
+# Or one module's tests by hand:
 python3 -m unittest test_<module>
 
 # The page's own self-tests (pure functions pulled out of app.js):
@@ -80,8 +84,8 @@ locally runs everything. Run only the modules your change's imports select.
 
 - **A new route** must be added to the allowlist in
   `test_corral_light.StructuralIndependence`.
-- **A new test module** must be star-imported in `test_corral_light.py`, or
-  CI never runs it.
+- **A new test module** must be star-imported in `test_corral_light.py`;
+  `EveryTestClassRunsInCI` fails the build until it is.
 - **A selftest extracts functions from `app.js` by name** and runs them with
   only the globals its harness passes. A new helper called from an extracted
   function means updating that harness (`selftest_*.mjs`) too.
