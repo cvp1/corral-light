@@ -2435,6 +2435,10 @@ function reviewBanners(snap) {
     (big.length && bigN > 5 ? ` and ${bigN - Math.min(big.length, 5)} more` : '') +
     '. Commit leaves them out too.');
   const diff = snap.diff || {};
+  const tests = (diff.files || []).filter(f => isTestPath(f.path));
+  if (tests.length) out.push(`${tests.length} test file${tests.length === 1 ? '' : 's'} changed: ` +
+    tests.slice(0, 5).map(f => f.path).join(', ') + (tests.length > 5 ? ` and ${tests.length - 5} more` : '') +
+    '. A changed test can make a wrong change pass; read these first.');
   const bin = (diff.files || []).filter(f => f.binary).length;
   if (bin) out.push(`${bin} binary file${bin === 1 ? '' : 's'}, often build output such as ` +
                     '__pycache__; listed first.');
@@ -2450,12 +2454,24 @@ function reviewBanners(snap) {
   return out;
 }
 
+/* A test or test support file: mirrors sessions.is_test_path (a name or a
+ * directory decides). Tagged in the review, since a changed test can make a
+ * wrong change pass. Pure. */
+function isTestPath(path) {
+  const dirs = ['test', 'tests', '__tests__', 'spec', 'specs', 'testdata', 'fixtures', 'testkit'];
+  const file = /^(test_.*\.py|.*_test\.(py|go|rs|rb)|conftest\.py|selftest_.*|.*\.(test|spec)\.[a-z0-9]+)$/;
+  const parts = String(path || '').toLowerCase().split('/').filter(Boolean);
+  if (!parts.length) return false;
+  return parts.slice(0, -1).some(x => dirs.includes(x)) || file.test(parts[parts.length - 1]);
+}
+
 function fileRow(f, onclick) {
   const b = el('button', 'rrow');
   b.type = 'button';
   b.dataset.path = f.path;
-  b.append(el('span', 'rst s-' + f.status, f.status), el('span', 'rpath', f.path),
-           el('span', 'rnum', f.binary ? 'bin' : f.add == null ? '' : `+${f.add} −${f.del}`));
+  b.append(el('span', 'rst s-' + f.status, f.status), el('span', 'rpath', f.path));
+  if (isTestPath(f.path)) b.append(el('span', 'rtest', 'test'));
+  b.append(el('span', 'rnum', f.binary ? 'bin' : f.add == null ? '' : `+${f.add} −${f.del}`));
   b.title = f.old_path ? `${f.old_path} → ${f.path}` : f.path;
   b.onclick = onclick;
   return b;

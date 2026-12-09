@@ -1438,3 +1438,7 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
    what the second click does, in the colour of a loss. */
 .x.close.armed,.rit .a.armed{width:auto;padding:0 6px;color:var(--rust);
   border-color:var(--rust);font-size:11px;opacity:1}
+
+/* A changed test in the review list (app.js isTestPath). */
+.rrow .rtest{font-family:var(--mono);font-size:10px;color:var(--gold);border:1px solid var(--gold);
+  border-radius:5px;padding:0 4px;margin-left:6px;flex:none}

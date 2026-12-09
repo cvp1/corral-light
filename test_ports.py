@@ -472,10 +472,10 @@ class ComposeTask(unittest.TestCase):
         self.assertEqual(sessions.compose_task("", "x"), ("", None))
         self.assertEqual(sessions.compose_task("  \n ", None), ("", None))
         text, goal = sessions.compose_task(" fix it \n", "  tests\n pass ")
-        self.assertEqual(text, "fix it\n\nDone when: tests pass")
+        self.assertEqual(text, "fix it\n\nDone when: tests pass\n\n" + sessions.ORACLE_NOTE)
         self.assertEqual(goal, {"task": "fix it", "done": "tests pass"})
         text, goal = sessions.compose_task("fix it", "", preamble="ROLE\n")
-        self.assertEqual(text, "ROLE\n\n---\n\nfix it")
+        self.assertEqual(text, "ROLE\n\n---\n\nfix it")       # no finish line: no note
         self.assertIsNone(goal["done"])
 
     def test_the_goal_is_bounded_and_an_oversize_task_refused(self):
