@@ -17,6 +17,9 @@ import os
 import signal
 import time
 import unittest
+# Before anything imports sessions or hub (STATE binds at import): never the live store.
+from testkit.scratch import default_state  # noqa: E402
+default_state()
 from pathlib import Path
 
 from test_resilience import FakeLaneCase, wait_for

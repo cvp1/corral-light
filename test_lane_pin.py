@@ -7,6 +7,9 @@ for two weeks, and only a pane-log note said so. The lane now resolves
 refuses to start rather than run a weaker tier.
 """
 import unittest
+# Before anything imports sessions or hub (STATE binds at import): never the live store.
+from testkit.scratch import default_state  # noqa: E402
+default_state()
 import unittest.mock
 
 from testkit.scratch import default_state  # noqa: F401  (binds STATE before sessions)
