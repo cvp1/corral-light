@@ -55,6 +55,31 @@ class TheSwitchFile(unittest.TestCase):
         self.assertEqual(self.path.read_text(), "{not json")
 
 
+class TheStateFields(unittest.TestCase):
+    """The full state names what is off and drops an off feature's data."""
+
+    def test_state_reports_switched_off_features(self):
+        import hub
+        path = Path(tmpdir(self, "corral-feat-st-")) / "features-off.json"
+        base = {"schedule": [{"id": "j1"}], "moduleNotices": [{"n": 1}]}
+        out = hub.feature_fields(dict(base), path)
+        self.assertEqual(out["featuresOff"], [])                 # control: all on
+        self.assertEqual(out["schedule"], [{"id": "j1"}])
+        self.assertEqual(out["moduleNotices"], [{"n": 1}])
+        features.set_on("port", False, path=path)
+        features.set_on("schedule", False, path=path)
+        features.set_on("modules", False, path=path)
+        out = hub.feature_fields(dict(base), path)
+        self.assertEqual(out["featuresOff"], ["modules", "port", "schedule"])
+        self.assertEqual(out["schedule"], [])
+        self.assertIsNone(out["moduleNotices"])
+
+    def test_the_full_state_route_calls_it(self):
+        src = (Path(__file__).resolve().parent / "hub.py").read_text()
+        route = src[src.index('if p == "/api/state":'):src.index('if p == "/api/stream":')]
+        self.assertIn("feature_fields(out)", route)
+
+
 class TheHubRoutes(unittest.TestCase):
     """A switched-off feature's route answers 404 naming it; on again, it serves."""
 
@@ -109,21 +134,6 @@ class TheHubRoutes(unittest.TestCase):
         st, _ = self.req("POST", "/api/features", {"name": "port", "on": False}, cookie=False)
         self.assertEqual(st, 401)
         self.assertTrue(features.is_on("port"))
-
-    def test_state_reports_switched_off_features(self):
-        st, d = self.req("GET", "/api/state?full=1")
-        self.assertEqual(st, 200)
-        self.assertEqual(d.get("featuresOff"), [])          # control: all on
-        self.req("POST", "/api/features", {"name": "port", "on": False})
-        st, d = self.req("GET", "/api/state?full=1")
-        self.assertEqual(d.get("featuresOff"), ["port"])
-        self.assertIsInstance(d.get("schedule"), list)
-        self.req("POST", "/api/features", {"name": "schedule", "on": False})
-        self.req("POST", "/api/features", {"name": "modules", "on": False})
-        st, d = self.req("GET", "/api/state?full=1")
-        self.assertEqual(d.get("featuresOff"), ["modules", "port", "schedule"])
-        self.assertEqual(d.get("schedule"), [])             # its data leaves the wall too
-        self.assertIsNone(d.get("moduleNotices"))
 
     def test_unknown_feature_is_a_400(self):
         st, d = self.req("POST", "/api/features", {"name": "nope", "on": False})
