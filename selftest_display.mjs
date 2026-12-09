@@ -53,6 +53,7 @@ const D = new Function('S', 'renderHook', `
   let displaySig = '';
   ${fn('displaySignature')}
   ${fn('setTitle')}
+  function setBadge(on) { S.badge = on; }
   function render() {
     const panes = [...S.panes.values()];
     setTitle(panes);
@@ -117,10 +118,12 @@ setTitle([pane('ready'), pane('ready'), pane('ready'),
           pane('needs-you'), pane('ready', { pending: ['r1'] })]);
 check(document.title === '2 need you · Corral',
       `2 needs-you and 3 your-turn gave "${document.title}"`);
+check(S.badge === true, 'the tab icon is not badged while 2 need you');
 
 setTitle([pane('ready'), pane('ready'), pane('ready')]);
 check(document.title === '3 your turn · Corral',
       `0 needs-you and 3 your-turn gave "${document.title}"`);
+check(S.badge === false, 'the tab icon stays badged when nothing needs you');
 
 setTitle([pane('busy'), pane('ready', { idleS: 99999 }), pane('detached'),
           pane('dead')]);
