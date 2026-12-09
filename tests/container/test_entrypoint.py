@@ -18,6 +18,9 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "container"))
+# Before anything imports sessions or hub (STATE binds at import): never the live store.
+from testkit.scratch import default_state  # noqa: E402
+default_state()
 
 import entrypoint as ep          # noqa: E402
 import doctor                    # noqa: E402

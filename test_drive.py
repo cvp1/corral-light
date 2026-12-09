@@ -8,6 +8,9 @@ import tempfile
 import threading
 import time
 import unittest
+# Before anything imports sessions or hub (STATE binds at import): never the live store.
+from testkit.scratch import default_state  # noqa: E402
+default_state()
 
 import drive
 from test_hublink import Hub, stop_together

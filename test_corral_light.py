@@ -61,6 +61,29 @@ class TheSuiteNeverTouchesTheLiveConfig(unittest.TestCase):
                              f"{name}: a hub env sets the state dir but not the config dir")
 
 
+class TheLiveStoreIsGuardedFromTests(unittest.TestCase):
+    """2026-11-21: a test run wrote 143 fake panes into the live state dir.
+    sessions now refuses to import under a test runner without a scratch
+    CORRAL_LIGHT_STATE; the control proves the import still works with one."""
+
+    def _import_sessions(self, state):
+        env = {k: v for k, v in os.environ.items() if k != "CORRAL_LIGHT_STATE"}
+        if state:
+            env["CORRAL_LIGHT_STATE"] = state
+        return subprocess.run(
+            [sys.executable, "-c", "import unittest, sessions"],
+            cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+
+    def test_import_without_scratch_state_is_refused(self):
+        r = self._import_sessions(None)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no CORRAL_LIGHT_STATE", r.stderr)
+
+    def test_import_with_scratch_state_succeeds(self):
+        r = self._import_sessions(tmpdir(self, "corral-guard-"))
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+
+
 class TheCoreNeverImportsFullCorral(unittest.TestCase):
     """The core never imports from full Corral; the dependency points one way."""
 

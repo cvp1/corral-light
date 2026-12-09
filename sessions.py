@@ -37,6 +37,13 @@ ROOT = Path(__file__).resolve().parent
 # Separate from the full Corral's state dir so two hubs never share panes or keys.
 STATE = Path(os.environ.get("CORRAL_LIGHT_STATE",
                             Path.home() / ".local/share/corral-light"))
+# Fail closed: a test that imports sessions without a scratch state dir would
+# write panes into the operator's live store (2026-11-21: 143 fake panes
+# leaked). No production module imports unittest, so this never trips the hub.
+if "unittest" in sys.modules and "CORRAL_LIGHT_STATE" not in os.environ:
+    raise RuntimeError("sessions imported under a test runner with no "
+                       "CORRAL_LIGHT_STATE: call testkit.scratch.default_state() "
+                       "before importing sessions or hub")
 # Optional node install not on PATH; ignored when absent.
 _NODE_BIN = Path(os.environ.get("CORRAL_NODE_BIN",
                                 Path.home() / ".hermes" / "node" / "bin"))
