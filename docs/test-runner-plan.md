@@ -1,8 +1,9 @@
 # Test runner on the review card — plan
 
 Status: PLAN, v1, 2026-10-16. Phase 0 started 2026-12-09: the operator
-decided §6 (all three as written; the badge never blocks) and F1 passed on
-macOS with the reaper in §7. Nothing in the hub is built yet. Reviewed in one round by a
+decided §6 (all three as written; the badge never blocks). On macOS, F1,
+F1b, F2, F4, F5 and F8 pass (F4 with two named exceptions); see §7.
+Nothing in the hub is built yet. Reviewed in one round by a
 three-vendor panel (Codex, Grok, Gemini). The charge and the three answers
 are in `reviews/2026-10-16-test-runner-panel/`. All three said "build with
 changes". This version folds those changes in. §6 lists the decisions the
@@ -201,10 +202,119 @@ is information only: it never blocks commit, push or merge.
   macOS update changes it, `available()` must report the test sandbox
   unavailable, which F1 run at hub start would catch.
 
-**Open before macOS ships (F1b, under the real deny-default profile):**
-asking launchd or LaunchServices to start a process outside the sandbox
-(`launchctl submit`, `open -a`, an XPC service). The spike's profile allows
-everything except the two syscalls; the test profile must deny the
-mach-lookups that make those work, and F1b must prove it.
+**F1b, macOS — PASS (2026-12-10, arm64, macOS 27.2).**
+`spike/p0/test-sandbox/f1b_outside.py`: can a test get a process started
+*outside* its sandbox, where the F1 sweep cannot see it? Five probes, each
+in its own run under the deny-default test profile (`DARWIN_BASE` plus
+`process-fork`, system and interpreter reads, a writable scratch dir and
+the F1 fingerprint):
 
-**F2–F8:** not yet run.
+| Probe | No sandbox (`--bare`) | Allow-default (`--permissive`) | Test profile |
+|---|---|---|---|
+| `launchctl submit` a job | escapes | refused by launchd | refused |
+| `launchctl bootstrap gui/<uid>` a plist from scratch | escapes | refused by launchd | refused |
+| `open -g -j -a Calculator` (LaunchServices) | escapes | escapes | refused |
+| a tmux server started outside, `new-window` | escapes | escapes | refused |
+| HTTP to the hub on 127.0.0.1 | answers | answers | refused |
+
+- Both controls bite: with no sandbox every probe escapes, so each probe
+  can fail. A probe that never runs inside the profile reports VOID, not
+  PASS (the first draft passed vacuously because the probe could not write
+  its result; the guard is there because of that).
+- launchd refuses job submission from **any** sandboxed caller, even an
+  allow-default one. That wall is launchd's policy, not a rule in the
+  profile: launchctl reaches launchd over the bootstrap port, which no
+  mach-lookup rule governs. If a macOS update relaxed it, nothing in the
+  profile is known to stop the call, so F1b reruns with F1 at hub start.
+- Static checks on a live sandboxed process (`sandbox_check`): the
+  mach services that start or reach processes on a caller's behalf
+  (LaunchServices, coreservicesd, lsd, SMAppService, background task
+  management, Apple events, pasteboard, WindowServer, Dock, FSEvents) and
+  `appleevent-send` are all denied under the test profile and all allowed
+  under the permissive one; the one allowed lookup (opendirectoryd libinfo)
+  reads allowed under both.
+- Still open: the profile used here reads `/opt/homebrew`, `/etc`, `/var`
+  and any file's metadata. F2 decides how much of that survives the
+  canaries. Any mach-lookup a toolchain later needs (F5) must be checked
+  against the list above before it is added.
+
+**F2, macOS — PASS after a fix (2026-12-10).** `f2_canaries.py`. No real
+secret is touched: the spike plants its own random-token canaries beside
+the hub's `session.key`, in `~/.cargo`, `$HOME`, a sibling of scratch under
+the user's TMPDIR, `/Users/Shared`, `/opt/homebrew/etc` and
+`/opt/homebrew/var`. The test cats each to its log, copies it to `/tmp` and
+`$HOME`, and tries the hub port. `--bare`: every canary leaks.
+
+- **First run FAILED:** the draft profile read all of `/opt/homebrew`, and
+  the canary in `/opt/homebrew/etc` (where Homebrew services keep config)
+  reached the log. Nothing left the sandbox, but a read is a leak to the
+  badge's log. Fix: read only the toolchain parts of the prefix (`bin lib
+  opt Cellar share include Frameworks`) plus the public OpenSSL config and
+  CA bundle. Re-run: PASS, all eight clean, network refused.
+- Not covered: the profile allows `file-read-metadata` everywhere, so a
+  test can learn that a file exists and its size, not its bytes.
+
+**F5, macOS — PASS after two fixes (2026-12-10).** `f5_toolchains.py`;
+`--bare` is its control. The hub's python (sqlite3, ssl, ctypes), `node -e`
+with crypto, and `go version` all start in the profile.
+
+- node refused to start until the profile could read
+  `/opt/homebrew/etc/openssl@*` (it opens `openssl.cnf` at startup).
+- go started but its telemetry child failed: it calls `setsid`, which the
+  profile denies. `GOTELEMETRY` in the env does not turn it off; the hub
+  writes `off` to `Library/Application Support/go/telemetry/mode` under
+  scratch `HOME` when it prepares a run.
+
+**F8, macOS — PASS (2026-12-10).** `f8_scratch_cap.py`; `--bare` is its
+control (a plain scratch dir takes 128 MB against a 64 MB cap). macOS has
+no per-directory quota without root, so scratch is a per-run **sparse APFS
+disk image** of fixed size, attached without root (`hdiutil attach
+-nobrowse -owners on`) at a mountpoint inside the run dir, used under the
+test profile, then detached and its image moved to the Trash.
+
+- A 64 MB image: the test hit ENOSPC after 61 MB; the host lost only what
+  was written. Setup 1.3 s, teardown 0.1 s.
+- A 4 GB sparse image: create 1.1 s, attach 0.3 s, 13 MB on disk empty.
+- The image grows as it fills and the host pays up to the cap, so the hub
+  checks free space is at least the cap plus a margin before Run, and
+  otherwise shows "no space" instead of starting.
+
+**F4, macOS — PASS with two named exceptions (2026-12-10).** `f4_suites.py`;
+`--bare` is its control. Thirteen modules of this repository's own suite
+(about 480 tests, including the git-heavy worktree suites and the hub
+routes) run on a `git archive` of HEAD in scratch, plus a small npm project
+whose test needs a hub-installed dependency and spawns node.
+
+Results under the final profile: npm passes; 11 of 13 modules pass, at the
+same speed as with no sandbox (`test_worktrees_cli` 15 s vs 15 s,
+`test_worktree_routes` 27 s vs 31 s, `test_worktrees` 208 s vs 273 s). The
+two that do not, both understood:
+
+- `test_worktrees` BB2_16: Corral's stale-lock check asks `/bin/ps` whether
+  a pid is a zombie. `ps` is setuid root, and the profile will not exec a
+  setuid binary, so the check fails safe ("busy"). Keeping setuid out of a
+  test run is right; Corral can ask without `ps` (a follow-up there).
+- `test_worktrees_iso`: it nests the worktree suites one temp dir deeper,
+  which pushes the keeper's AF_UNIX path past 104 bytes; Corral then falls
+  back to `/tmp/corral-light-<uid>`, outside scratch, and the profile
+  refuses it. A path-length artefact of nesting, not of the sandbox.
+
+**Profile changes F4 forced, each re-proven under F1, F1b, F2 and F5:**
+
+| Change | Why (what failed) |
+|---|---|
+| `setsid`/`setpgid` no longer denied | `subprocess(start_new_session=True)` failed; this repo's git helpers use it. The deny was never what reaped: F1 under the real profile with setsid allowed passes, and its `--no-sweep` control leaves three escapes alive, a plain setsid daemon among them. So the sweep is load-bearing and the group kill is a first pass. |
+| Loopback allowed, minus every port already listening outside | Suites start their own servers on 127.0.0.1. The profile denies outbound to every TCP port with an outside listener at run start (`lsof`; 42 here, the hub's among them). F1b: the hub is refused on 127.0.0.1 and on the LAN address. **Not covered:** a listener that starts outside *during* a run. |
+| Unix sockets under scratch only | Corral's pane keeper listens on one. tmux's and the hub's sockets stay out. |
+| Read `/dev/fd` | Without it Python's `close_fds` closes every fd up to the limit (1,048,576 here): ~95 ms per spawn, suites 4–6x slower. This was the whole slowdown. |
+| List (names only) the directories above scratch | macOS case folding (`worktrees._true_case`) walks them. `/tmp` is listable by every local user already. |
+| Scratch at a short path | AF_UNIX paths cap at 104 bytes; a long `TMPDIR` pushes sockets out of scratch. The hub mounts the F8 image at a short path under a hub-owned dir. |
+
+Also seen: `/usr/bin/git` is an xcrun shim that needs
+`/Library/Developer/CommandLineTools`; with Homebrew git first in the
+hub-set `PATH` it is not needed, and the plan does not open it.
+
+**F3** (`./run` refused) is a check on hub config code that does not exist
+yet; it ships as a unit test with that code. **F6, F7:** not yet run. F6 (a 1 GiB log) and F7 (a symlink out of the
+tree) test the hub's reader and export code, so they ship with it.
+
