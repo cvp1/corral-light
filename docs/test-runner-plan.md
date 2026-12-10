@@ -1,8 +1,8 @@
 # Test runner on the review card — plan
 
 Status: PLAN, v1, 2026-10-16. Phase 0 started 2026-12-09: the operator
-decided §6 (all three as written; the badge never blocks). On macOS, F1
-(the reaper) and F1b (nothing started outside the sandbox) pass; see §7.
+decided §6 (all three as written; the badge never blocks). On macOS, F1,
+F1b, F2, F4, F5 and F8 pass (F4 with two named exceptions); see §7.
 Nothing in the hub is built yet. Reviewed in one round by a
 three-vendor panel (Codex, Grok, Gemini). The charge and the three answers
 are in `reviews/2026-10-16-test-runner-panel/`. All three said "build with
@@ -279,8 +279,42 @@ test profile, then detached and its image moved to the Trash.
   checks free space is at least the cap plus a margin before Run, and
   otherwise shows "no space" instead of starting.
 
+**F4, macOS — PASS with two named exceptions (2026-12-10).** `f4_suites.py`;
+`--bare` is its control. Thirteen modules of this repository's own suite
+(about 480 tests, including the git-heavy worktree suites and the hub
+routes) run on a `git archive` of HEAD in scratch, plus a small npm project
+whose test needs a hub-installed dependency and spawns node.
+
+Results under the final profile: npm passes; 11 of 13 modules pass, at the
+same speed as with no sandbox (`test_worktrees_cli` 15 s vs 15 s,
+`test_worktree_routes` 27 s vs 31 s, `test_worktrees` 208 s vs 273 s). The
+two that do not, both understood:
+
+- `test_worktrees` BB2_16: Corral's stale-lock check asks `/bin/ps` whether
+  a pid is a zombie. `ps` is setuid root, and the profile will not exec a
+  setuid binary, so the check fails safe ("busy"). Keeping setuid out of a
+  test run is right; Corral can ask without `ps` (a follow-up there).
+- `test_worktrees_iso`: it nests the worktree suites one temp dir deeper,
+  which pushes the keeper's AF_UNIX path past 104 bytes; Corral then falls
+  back to `/tmp/corral-light-<uid>`, outside scratch, and the profile
+  refuses it. A path-length artefact of nesting, not of the sandbox.
+
+**Profile changes F4 forced, each re-proven under F1, F1b, F2 and F5:**
+
+| Change | Why (what failed) |
+|---|---|
+| `setsid`/`setpgid` no longer denied | `subprocess(start_new_session=True)` failed; this repo's git helpers use it. The deny was never what reaped: F1 under the real profile with setsid allowed passes, and its `--no-sweep` control leaves three escapes alive, a plain setsid daemon among them. So the sweep is load-bearing and the group kill is a first pass. |
+| Loopback allowed, minus every port already listening outside | Suites start their own servers on 127.0.0.1. The profile denies outbound to every TCP port with an outside listener at run start (`lsof`; 42 here, the hub's among them). F1b: the hub is refused on 127.0.0.1 and on the LAN address. **Not covered:** a listener that starts outside *during* a run. |
+| Unix sockets under scratch only | Corral's pane keeper listens on one. tmux's and the hub's sockets stay out. |
+| Read `/dev/fd` | Without it Python's `close_fds` closes every fd up to the limit (1,048,576 here): ~95 ms per spawn, suites 4–6x slower. This was the whole slowdown. |
+| List (names only) the directories above scratch | macOS case folding (`worktrees._true_case`) walks them. `/tmp` is listable by every local user already. |
+| Scratch at a short path | AF_UNIX paths cap at 104 bytes; a long `TMPDIR` pushes sockets out of scratch. The hub mounts the F8 image at a short path under a hub-owned dir. |
+
+Also seen: `/usr/bin/git` is an xcrun shim that needs
+`/Library/Developer/CommandLineTools`; with Homebrew git first in the
+hub-set `PATH` it is not needed, and the plan does not open it.
+
 **F3** (`./run` refused) is a check on hub config code that does not exist
-yet; it ships as a unit test with that code. **F4, F6, F7:** not yet run. F6 (a 1 GiB log) and F7 (a symlink out of
-the tree) test the hub's reader and export code, so they ship with it; F4
-(this repo's suite and an npm project inside the profile) is next.
+yet; it ships as a unit test with that code. **F6, F7:** not yet run. F6 (a 1 GiB log) and F7 (a symlink out of the
+tree) test the hub's reader and export code, so they ship with it.
 

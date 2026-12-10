@@ -39,10 +39,13 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = tempfile.mkdtemp(prefix="f1-")
+WORK = os.path.realpath(tempfile.mkdtemp(prefix="f1-"))
 SURVIVE_S = 5
 # --no-sweep: the group kill alone, the negative control (F1 must FAIL).
 NO_SWEEP = "--no-sweep" in sys.argv
+# --test-profile: run the escapes under the real test profile (f1b_outside)
+# instead of this file's allow-default one.
+TEST_PROFILE = "--test-profile" in sys.argv
 
 _lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
 _check = _lib.sandbox_check
@@ -108,7 +111,17 @@ def one(mode):
     for p in (allow, deny):
         open(p, "w").close()                    # sandbox_check needs the path to exist
     sb = os.path.join(WORK, f"{nonce}.sb")
-    open(sb, "w").write(profile(allow, deny))
+    if TEST_PROFILE:
+        import f1b_outside                      # lazy: it imports this module
+        scratch = os.path.join(WORK, f"scratch-{nonce}")
+        os.mkdir(scratch)
+        text = f1b_outside.profile(allow, deny, scratch)
+        # evade.py and its pid file live outside scratch; read/append only.
+        text += f'(allow file-read* (subpath "{HERE}"))\n'
+        text += f'(allow file-read* file-write* (literal "{os.path.join(WORK, f"pids-{mode}")}"))\n'
+        open(sb, "w").write(text)
+    else:
+        open(sb, "w").write(profile(allow, deny))
     env = dict(os.environ, F1_PIDS=os.path.join(WORK, f"pids-{mode}"))
     run = subprocess.Popen(["/usr/bin/sandbox-exec", "-f", sb, sys.executable,
                             os.path.join(HERE, "evade.py"), mode],

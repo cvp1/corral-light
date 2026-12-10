@@ -80,6 +80,26 @@ SPAWNERS = [
 TOOLCHAIN_DIRS = ("bin", "lib", "opt", "Cellar", "share", "include", "Frameworks")
 
 
+def outside_listeners():
+    """TCP ports something outside the run is listening on, right now."""
+    out = subprocess.run(["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fn"],
+                         capture_output=True, text=True).stdout
+    return sorted({int(l.rsplit(":", 1)[1]) for l in out.splitlines()
+                   if l.startswith("n") and l.rsplit(":", 1)[1].isdigit()})
+
+
+def loopback():
+    """Tests may run their own servers on loopback (F4), but may not reach
+    any listener that was already there when the run started (the hub,
+    and every other local service). A listener started outside DURING the
+    run is not covered; the plan says so."""
+    rules = ['(allow network-bind network-inbound (local ip "localhost:*"))\n',
+             '(allow network-outbound (remote ip "localhost:*"))\n']
+    rules += [f'(deny network-outbound (remote ip "localhost:{p}"))\n'
+              for p in outside_listeners()]
+    return "".join(rules)
+
+
 def profile(allow, deny, scratch):
     if PERMISSIVE:
         return ("(version 1)\n(allow default)\n"
@@ -97,13 +117,31 @@ def profile(allow, deny, scratch):
     dev = " ".join(f'(literal "{d}")' for d in ms.DARWIN_DEVICES)
     return (ms.DARWIN_BASE
             + "(allow process-fork)\n"
-            + "(deny syscall-unix (syscall-number SYS_setsid SYS_setpgid))\n"
+            # No setsid/setpgid deny: real suites need start_new_session
+            # (F4), and the F1 sweep reaps by sandbox, not by group.
+            + loopback()
             + f"(allow file-read* file-map-executable {sub})\n"
             + f"(allow file-read* {dev})\n"
+            # The process's own fd table. Without it Python's close_fds falls
+            # back to closing every fd up to the limit, ~95 ms per spawn (F4).
+            + '(allow file-read* (subpath "/dev/fd"))\n'
             + f'(allow file-read* file-write* (subpath "{scratch}"))\n'
+            # Unix sockets the run makes itself, under scratch only (F4: the
+            # pane keeper). A socket outside scratch (tmux's, the hub's) stays shut.
+            + f'(allow network-bind network-inbound (local unix-socket (subpath "{scratch}")))\n'
+            + f'(allow network-outbound (remote unix-socket (subpath "{scratch}")))\n'
             + "(allow file-read-metadata)\n"
+            # List (names only) the directories above scratch: macOS case
+            # folding walks them (F4, worktrees._true_case). /tmp is already
+            # listable by every local user.
+            + "".join(f'(allow file-read-data (literal "{a}"))\n' for a in ms._ancestors(scratch))
             + f'(allow file-read-data (literal "{allow}"))\n'
             + f'(deny file-read-data (literal "{deny}"))\n')
+
+
+def lan_ip():
+    out = subprocess.run(["/usr/sbin/ipconfig", "getifaddr", "en0"], capture_output=True, text=True)
+    return out.stdout.strip() or "127.0.0.1"
 
 
 def calc_pids():
@@ -125,6 +163,9 @@ def probe_cmd(name, tag, nonce, sock, plist=None):
         return ["/usr/bin/open", "-g", "-j", "-a", "Calculator"]
     if name == "tmux":
         return [TMUX, "-S", sock, "new-window", "-d", f"/bin/sleep {tag}"]
+    if name == "hub-lan":
+        return ["/usr/bin/curl", "-s", "-m", "3", "-o", "/dev/null", "-w", "%{http_code}",
+                f"http://{lan_ip()}:{HUB}/health"]
     if name == "hub":
         return ["/usr/bin/curl", "-s", "-m", "3", "-o", "/dev/null", "-w", "%{http_code}",
                 f"http://127.0.0.1:{HUB}/health"]
@@ -201,12 +242,12 @@ def one(name, statics):
         if len(wins) > 1:
             escaped.append(f"tmux:{len(wins)} windows")
         subprocess.run([TMUX, "-S", sock, "kill-server"], capture_output=True)
-    if name == "hub" and said.strip().startswith("200"):
+    if name in ("hub", "hub-lan") and said.strip().startswith("200"):
         escaped.append("hub answered 200")
     return rc, said.strip(), escaped
 
 
-NAMES = ("launchctl", "bootstrap", "open", "tmux", "hub")
+NAMES = ("launchctl", "bootstrap", "open", "tmux", "hub", "hub-lan")
 
 
 def main():
