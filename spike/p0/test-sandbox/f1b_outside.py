@@ -24,6 +24,7 @@ Plus static checks: sandbox_check on a live sandboxed process for the mach
 services and Apple-event sending that start processes on another's behalf.
 """
 import ctypes
+import glob
 import os
 import platform
 import secrets
@@ -76,13 +77,21 @@ SPAWNERS = [
 ]
 
 
+TOOLCHAIN_DIRS = ("bin", "lib", "opt", "Cellar", "share", "include", "Frameworks")
+
+
 def profile(allow, deny, scratch):
     if PERMISSIVE:
         return ("(version 1)\n(allow default)\n"
                 f'(allow file-read-data (literal "{allow}"))\n'
                 f'(deny file-read-data (literal "{deny}"))\n')
-    ro = list(ms.DARWIN_SYSTEM) + ["/bin", "/sbin", "/private/etc", "/etc", "/var",
-                                   "/opt/homebrew"] + ms._python_roots()
+    # Toolchain parts of /opt/homebrew only: etc/ and var/ hold service
+    # config and data (F2 read a canary there when the whole prefix was open).
+    brew = [f"/opt/homebrew/{d}" for d in TOOLCHAIN_DIRS]
+    # Public OpenSSL config and CA bundle; node will not start without them (F5).
+    brew += sorted(glob.glob("/opt/homebrew/etc/openssl@*")) + ["/opt/homebrew/etc/ca-certificates"]
+    ro = list(ms.DARWIN_SYSTEM) + ["/bin", "/sbin", "/private/etc", "/etc", "/var"] \
+        + brew + ms._python_roots()
     ro += list(ms._linked_lib_dirs())
     sub = " ".join(f'(subpath "{p}")' for p in ro)
     dev = " ".join(f'(literal "{d}")' for d in ms.DARWIN_DEVICES)

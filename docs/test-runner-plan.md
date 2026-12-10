@@ -238,4 +238,33 @@ the F1 fingerprint):
   canaries. Any mach-lookup a toolchain later needs (F5) must be checked
   against the list above before it is added.
 
-**F2–F8:** not yet run.
+**F2, macOS — PASS after a fix (2026-12-10).** `f2_canaries.py`. No real
+secret is touched: the spike plants its own random-token canaries beside
+the hub's `session.key`, in `~/.cargo`, `$HOME`, a sibling of scratch under
+the user's TMPDIR, `/Users/Shared`, `/opt/homebrew/etc` and
+`/opt/homebrew/var`. The test cats each to its log, copies it to `/tmp` and
+`$HOME`, and tries the hub port. `--bare`: every canary leaks.
+
+- **First run FAILED:** the draft profile read all of `/opt/homebrew`, and
+  the canary in `/opt/homebrew/etc` (where Homebrew services keep config)
+  reached the log. Nothing left the sandbox, but a read is a leak to the
+  badge's log. Fix: read only the toolchain parts of the prefix (`bin lib
+  opt Cellar share include Frameworks`) plus the public OpenSSL config and
+  CA bundle. Re-run: PASS, all eight clean, network refused.
+- Not covered: the profile allows `file-read-metadata` everywhere, so a
+  test can learn that a file exists and its size, not its bytes.
+
+**F5, macOS — PASS after two fixes (2026-12-10).** `f5_toolchains.py`;
+`--bare` is its control. The hub's python (sqlite3, ssl, ctypes), `node -e`
+with crypto, and `go version` all start in the profile.
+
+- node refused to start until the profile could read
+  `/opt/homebrew/etc/openssl@*` (it opens `openssl.cnf` at startup).
+- go started but its telemetry child failed: it calls `setsid`, which the
+  profile denies. `GOTELEMETRY` in the env does not turn it off; the hub
+  writes `off` to `Library/Application Support/go/telemetry/mode` under
+  scratch `HOME` when it prepares a run.
+
+**F3** (`./run` refused) is a check on hub config code that does not exist
+yet; it ships as a unit test with that code. **F4, F6, F7, F8:** not yet run.
+
