@@ -1,8 +1,9 @@
 # Test runner on the review card — plan
 
 Status: PLAN, v1, 2026-10-16. Phase 0 started 2026-12-09: the operator
-decided §6 (all three as written; the badge never blocks) and F1 passed on
-macOS with the reaper in §7. Nothing in the hub is built yet. Reviewed in one round by a
+decided §6 (all three as written; the badge never blocks). On macOS, F1
+(the reaper) and F1b (nothing started outside the sandbox) pass; see §7.
+Nothing in the hub is built yet. Reviewed in one round by a
 three-vendor panel (Codex, Grok, Gemini). The charge and the three answers
 are in `reviews/2026-10-16-test-runner-panel/`. All three said "build with
 changes". This version folds those changes in. §6 lists the decisions the
@@ -201,10 +202,40 @@ is information only: it never blocks commit, push or merge.
   macOS update changes it, `available()` must report the test sandbox
   unavailable, which F1 run at hub start would catch.
 
-**Open before macOS ships (F1b, under the real deny-default profile):**
-asking launchd or LaunchServices to start a process outside the sandbox
-(`launchctl submit`, `open -a`, an XPC service). The spike's profile allows
-everything except the two syscalls; the test profile must deny the
-mach-lookups that make those work, and F1b must prove it.
+**F1b, macOS — PASS (2026-12-10, arm64, macOS 27.2).**
+`spike/p0/test-sandbox/f1b_outside.py`: can a test get a process started
+*outside* its sandbox, where the F1 sweep cannot see it? Five probes, each
+in its own run under the deny-default test profile (`DARWIN_BASE` plus
+`process-fork`, system and interpreter reads, a writable scratch dir and
+the F1 fingerprint):
+
+| Probe | No sandbox (`--bare`) | Allow-default (`--permissive`) | Test profile |
+|---|---|---|---|
+| `launchctl submit` a job | escapes | refused by launchd | refused |
+| `launchctl bootstrap gui/<uid>` a plist from scratch | escapes | refused by launchd | refused |
+| `open -g -j -a Calculator` (LaunchServices) | escapes | escapes | refused |
+| a tmux server started outside, `new-window` | escapes | escapes | refused |
+| HTTP to the hub on 127.0.0.1 | answers | answers | refused |
+
+- Both controls bite: with no sandbox every probe escapes, so each probe
+  can fail. A probe that never runs inside the profile reports VOID, not
+  PASS (the first draft passed vacuously because the probe could not write
+  its result; the guard is there because of that).
+- launchd refuses job submission from **any** sandboxed caller, even an
+  allow-default one. That wall is launchd's policy, not a rule in the
+  profile: launchctl reaches launchd over the bootstrap port, which no
+  mach-lookup rule governs. If a macOS update relaxed it, nothing in the
+  profile is known to stop the call, so F1b reruns with F1 at hub start.
+- Static checks on a live sandboxed process (`sandbox_check`): the
+  mach services that start or reach processes on a caller's behalf
+  (LaunchServices, coreservicesd, lsd, SMAppService, background task
+  management, Apple events, pasteboard, WindowServer, Dock, FSEvents) and
+  `appleevent-send` are all denied under the test profile and all allowed
+  under the permissive one; the one allowed lookup (opendirectoryd libinfo)
+  reads allowed under both.
+- Still open: the profile used here reads `/opt/homebrew`, `/etc`, `/var`
+  and any file's metadata. F2 decides how much of that survives the
+  canaries. Any mach-lookup a toolchain later needs (F5) must be checked
+  against the list above before it is added.
 
 **F2–F8:** not yet run.
