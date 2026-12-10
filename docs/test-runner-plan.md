@@ -1,6 +1,8 @@
 # Test runner on the review card — plan
 
-Status: PLAN, v1, 2026-10-16. Nothing built. Reviewed in one round by a
+Status: PLAN, v1, 2026-10-16. Phase 0 started 2026-12-09: the operator
+decided §6 (all three as written; the badge never blocks) and F1 passed on
+macOS with the reaper in §7. Nothing in the hub is built yet. Reviewed in one round by a
 three-vendor panel (Codex, Grok, Gemini). The charge and the three answers
 are in `reviews/2026-10-16-test-runner-panel/`. All three said "build with
 changes". This version folds those changes in. §6 lists the decisions the
@@ -168,3 +170,41 @@ Each is a test that can fail. If one fails, that part of the design stops.
 2. **Manual Run only in v1**, with no automatic runs on card creation.
 3. **No home caches.** Dependencies come only from toolchain prefixes and
    hub-built dependency dirs.
+
+**Decided 2026-12-09 (operator):** yes to all three, as written. The badge
+is information only: it never blocks commit, push or merge.
+
+## 7. Phase 0 results
+
+**F1, macOS — PASS (2026-12-09, arm64, macOS 27.2).**
+`spike/p0/test-sandbox/f1_reap.py`; `--no-sweep` is its negative control.
+
+- A process group plus a Seatbelt deny on `setsid`/`setpgid` is **not**
+  enough. `posix_spawn` with `POSIX_SPAWN_SETSID` or `SETPGROUP` starts a
+  child outside the group without calling either syscall, and both children
+  outlived the group kill (`--no-sweep`: F1 FAIL). Denying `posix_spawn`
+  outright would break Node and other runners, so that is not the fix.
+- What passes: **a sweep by sandbox fingerprint.** A process cannot leave
+  its Seatbelt sandbox, and every descendant inherits it. Each run's profile
+  allows one nonce path and denies another. On timeout the reaper kills the
+  group, then asks the kernel (`sandbox_check`, from libSystem) about every
+  process of the uid. It stops and then kills exactly those whose sandbox
+  allows the first path and denies the second, in rounds until none is
+  left. All four escapes (double fork, spawn with setsid, spawn with
+  setpgroup, fork then setsid) were dead 5 s after the timeout. An
+  unsandboxed process of the same uid never matched.
+- Stdlib only: `sandbox_check` is variadic, so on Apple arm64 it is called
+  through ctypes with five dummy arguments that put the path on the stack,
+  where the callee reads a variadic argument. Intel Macs need their own
+  check before the profile is offered there.
+- `sandbox_check` is an exported but undocumented libSystem call. If a
+  macOS update changes it, `available()` must report the test sandbox
+  unavailable, which F1 run at hub start would catch.
+
+**Open before macOS ships (F1b, under the real deny-default profile):**
+asking launchd or LaunchServices to start a process outside the sandbox
+(`launchctl submit`, `open -a`, an XPC service). The spike's profile allows
+everything except the two syscalls; the test profile must deny the
+mach-lookups that make those work, and F1b must prove it.
+
+**F2–F8:** not yet run.
