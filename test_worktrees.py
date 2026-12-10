@@ -218,6 +218,52 @@ class TheGitWrapper(GitCase):
         if not _alive(p.pid):
             self.assertTrue(wt.lock_is_ours_and_stale(str(lock), gone))
 
+    def _zombie(self):
+        """A child that has exited and is not yet reaped, and its pipe."""
+        import subprocess
+        child = subprocess.Popen([sys.executable, "-c", "pass"], stdout=subprocess.PIPE)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.stdout.close)
+        self.assertEqual(child.stdout.read(), b"")       # EOF: it is exiting
+        return child
+
+    def test_T_GIT_9b_a_zombie_is_not_running_and_no_process_is_spawned_to_ask(self):
+        """The stale-lock check must work where setuid /bin/ps cannot run
+        (the test sandbox, docs/test-runner-plan.md §7): it asks the kernel."""
+        import subprocess
+        live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(live.wait)
+        self.addCleanup(live.kill)
+        child = self._zombie()
+        boom = AssertionError("_pid_running spawned a process")
+        with mock.patch.object(subprocess, "run", side_effect=boom), \
+                mock.patch.object(subprocess, "Popen", side_effect=boom):
+            deadline = time.time() + 10
+            while wt._pid_running(child.pid) and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertFalse(wt._pid_running(child.pid), "an unreaped zombie holds no lock")
+            # Controls: a live process is running, so "not running" above is
+            # about the zombie and not an answer the check always gives.
+            self.assertTrue(wt._pid_running(live.pid))
+            self.assertTrue(wt._pid_running(os.getpid()))
+        child.wait()
+        self.assertFalse(wt._pid_running(child.pid))      # reaped: gone
+
+    @unittest.skipUnless(sys.platform == "darwin", "the sysctl path is macOS only")
+    def test_T_GIT_9c_darwin_reads_the_state_from_the_kernel_and_doubt_is_running(self):
+        self.assertNotIn(wt._darwin_proc_stat(os.getpid()), (None, wt._SZOMB, wt._GONE))
+        child = self._zombie()
+        deadline = time.time() + 10
+        while wt._darwin_proc_stat(child.pid) != wt._SZOMB and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(wt._darwin_proc_stat(child.pid), wt._SZOMB)
+        # When the kernel cannot be read, the pid is assumed to be running:
+        # a lock is never cleared on doubt.
+        with mock.patch.object(wt, "_darwin_proc_stat", return_value=None):
+            self.assertTrue(wt._pid_running(child.pid))
+        child.wait()
+        self.assertEqual(wt._darwin_proc_stat(child.pid), wt._GONE)
+
 
 class RegCase(GitCase):
     def setUp(self):

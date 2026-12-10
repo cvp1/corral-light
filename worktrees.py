@@ -299,15 +299,49 @@ def _pid_running(pid):
         return state != "Z"
     except OSError:
         pass
-    try:                                   # no /proc (macOS): ask ps the same question
-        r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],
-                           capture_output=True, text=True, timeout=5)
-        st = r.stdout.strip()
-        if r.returncode == 0 and st:
-            return not st.startswith("Z")
-    except (OSError, subprocess.SubprocessError):
-        pass
+    if sys.platform == "darwin":           # no /proc: ask the kernel, never ps
+        st = _darwin_proc_stat(pid)
+        if st is not None:
+            return st not in (_SZOMB, _GONE)
     return True
+
+
+_SZOMB = 5                 # <sys/proc.h>: awaiting collection by its parent
+_GONE = 0                  # the kernel has no such pid any more
+_P_STAT_OFFSET = 36        # kinfo_proc.kp_proc.p_stat on 64-bit macOS (arm64 and x86-64)
+_LIBSYSTEM = None
+
+
+def _darwin_proc_stat(pid):
+    """`pid`'s p_stat from sysctl kern.proc.pid: _SZOMB for an unreaped
+    zombie, _GONE when the kernel has no such process, None when it cannot
+    be read (then the caller assumes the process is running).
+
+    This replaces `ps -o stat=`. /bin/ps is setuid root, so it cannot be
+    run where setuid binaries are refused (the test sandbox,
+    docs/test-runner-plan.md §7), and there the check failed safe: every
+    dead agent's lock looked held. The sysctl needs no privilege."""
+    global _LIBSYSTEM
+    try:
+        import ctypes
+        if _LIBSYSTEM is None:
+            _LIBSYSTEM = ctypes.CDLL("/usr/lib/libSystem.dylib", use_errno=True)
+        mib = (ctypes.c_int * 4)(1, 14, 1, int(pid))     # CTL_KERN, KERN_PROC, KERN_PROC_PID
+        size = ctypes.c_size_t(0)
+        if _LIBSYSTEM.sysctl(mib, 4, None, ctypes.byref(size), None, 0) != 0:
+            return None
+        if size.value == 0:
+            return _GONE
+        buf = ctypes.create_string_buffer(size.value)
+        if _LIBSYSTEM.sysctl(mib, 4, buf, ctypes.byref(size), None, 0) != 0:
+            return None
+        if size.value == 0:
+            return _GONE
+        if size.value <= _P_STAT_OFFSET:
+            return None
+        return buf.raw[_P_STAT_OFFSET]
+    except (OSError, AttributeError, ValueError):
+        return None
 
 
 # ── locations (D2) ────────────────────────────────────────────────────────────
