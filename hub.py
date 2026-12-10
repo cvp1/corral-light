@@ -1691,8 +1691,13 @@ def test_sandbox_check():
     result is what the review card's badge reports; a failure is logged
     once, a pass is silent. Skipped where the feature is off."""
     import module_sandbox
+    import testrunner
     if not features.is_on("tests"):
         return None
+    if sys.platform == "darwin":
+        MGR.test_runner().start()        # its janitor: a dead hub's runs and scratch
+    if not testrunner.any_configured():
+        return None                      # nothing to run: checked on first use instead
     ok, why = module_sandbox.test_available()
     if not ok and sys.platform == "darwin":
         print(f"corral-light: test runner unavailable: {why}", file=sys.stderr, flush=True)

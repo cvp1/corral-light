@@ -630,11 +630,15 @@ def build_test_argv(argv, *, scratch, home, tmp, allow, deny, toolchains=(), pat
 
 
 _PREFLIGHT = ("import errno,socket,sys\n"
+              "hosts=(sys.argv[2] if len(sys.argv)>2 else '127.0.0.1').split(',')\n"
               "for p in sys.argv[1].split(','):\n"
-              " s=socket.socket(); s.settimeout(2)\n"
-              " try:\n  s.connect(('127.0.0.1',int(p))); print(p)\n"
-              " except OSError as e:\n  if e.errno!=errno.EPERM: print(p)\n"
-              " s.close()\n")
+              " for h in hosts:\n"
+              "  try: s=socket.socket(socket.AF_INET6 if ':' in h else socket.AF_INET)\n"
+              "  except OSError: continue\n"   # no IPv6 here: nothing to reach by it
+              "  s.settimeout(2)\n"
+              "  try:\n   s.connect((h,int(p))); print(p); break\n"
+              "  except OSError as e:\n   if e.errno!=errno.EPERM: print(p); break\n"
+              "  finally: s.close()\n")
 
 
 def test_preflight(*, ports, **profile):
@@ -645,8 +649,12 @@ def test_preflight(*, ports, **profile):
     `profile` is build_test_argv's keywords; the text is the same as the
     run's, and one text always answers the same way."""
     ports = sorted(int(p) for p in ports)
+    # Every form of "this host" the profile's localhost rule may cover: the
+    # denies must hold for each, not only for 127.0.0.1.
+    hosts = ["127.0.0.1", "::1"] + ([lan] if (lan := _lan_address()) else [])
     argv = build_test_argv([os.path.realpath(sys.executable), "-I", "-c", _PREFLIGHT,
-                            ",".join(map(str, ports))], denied_ports=ports, **profile)
+                            ",".join(map(str, ports)), ",".join(hosts)],
+                           denied_ports=ports, **profile)
     try:
         r = subprocess.run(argv, capture_output=True, text=True, timeout=120,
                            cwd=profile["scratch"], stdin=subprocess.DEVNULL)
@@ -1064,11 +1072,15 @@ def _test_selfcheck(_build=None, _sweep=None):
         reached = out.get("listener") != "refused" or out.get("lan", "refused") != "refused"
         if out.get("external") != "refused":
             bad.append("F2: the run reached the internet")
-        try:
-            listener.accept()[0].close()
-            reached = True
-        except OSError:
-            pass
+        here = {"127.0.0.1", "::1", "::ffff:127.0.0.1"} | ({lan, f"::ffff:{lan}"} if lan else set())
+        for _ in range(64):                      # bounded: drain what is queued
+            try:
+                conn, peer = listener.accept()
+            except OSError:
+                break
+            conn.close()
+            if peer[0] in here:                  # a LAN peer's scan is not the run
+                reached = True
         if reached:
             bad.append("F1b: the run reached a loopback listener outside it")
         for name in ("submit", "bootstrap", "open") + (("tmux",) if tmux else ()):

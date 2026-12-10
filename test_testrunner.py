@@ -485,6 +485,127 @@ class TheQueue(unittest.TestCase):
         self.assertTrue(wait_for(lambda: self.done("f" * 10), timeout=30))
 
 
+# ── review findings on #62: each with a control that shows it can fail ───
+
+class ReviewFixes(unittest.TestCase):
+
+    def test_a_nan_timeout_or_a_nul_in_a_toolchain_is_a_refusal_not_a_crash(self):
+        for spec in ({"argv": [PY], "timeout": float("nan")},
+                     {"argv": [PY], "toolchains": ["/opt/x\0y"]}):
+            with self.assertRaises(trn.ConfigError, msg=repr(spec)):
+                trn.validate(spec)
+        self.assertEqual(trn.validate({"argv": [PY], "timeout": 5})["timeout"], 5)
+
+    def _stuck(self, left):
+        class Stuck(Plain):
+            def confirm(self, ctx, proc):
+                return False                       # the error path, not the normal one
+            def reap(self, ctx):
+                return list(left)
+        return Stuck(tmpdir(self, "trn-stuck-"))
+
+    def test_D9_holds_on_the_error_path_survivors_keep_their_scratch(self):
+        with mock.patch.object(trn._msb, "test_mark_unavailable") as marked:
+            b = self._stuck([424242])
+            res = trn.execute(cmd("-c", "import time; time.sleep(30)"), no_tree, None, b)
+            self.assertEqual(res["state"], "unavailable")
+            self.assertEqual(b.destroyed, [])
+            self.assertIn("left in place", res["error"] or "")
+            self.assertTrue(marked.called)
+            # Control: with nothing left, the same path does clean up.
+            b = self._stuck([])
+            trn.execute(cmd("-c", "import time; time.sleep(30)"), no_tree, None, b)
+            self.assertEqual(len(b.destroyed), 1)
+
+    def test_D9_the_janitor_leaves_a_run_with_survivors_alone(self):
+        state, root = Path(tmpdir(self, "trn-jst-")), os.path.realpath(tmpdir(self, "trn-jrt-"))
+        run = state / "test-runs" / "abcdef0123"
+        run.mkdir(parents=True)
+        (run / "mount").write_text(os.path.join(root, "abcdef"))
+        for left, destroyed in (([7], False), ([], True)):      # the second is the control
+            with mock.patch.object(trn, "state_dir", return_value=state), \
+                    mock.patch.object(trn._msb, "test_scratch_root", return_value=root), \
+                    mock.patch.object(trn._msb, "test_sweep", return_value=([], left)), \
+                    mock.patch.object(trn._msb, "test_mark_unavailable"), \
+                    mock.patch.object(trn._msb, "test_scratch_destroy",
+                                      return_value="busy") as destroy:
+                trn.Sandbox().janitor()
+            self.assertEqual(destroy.called, destroyed, left)
+
+    def test_the_key_stays_taken_until_the_result_is_recorded(self):
+        runner = trn.Runner(Plain(tmpdir(self, "trn-q2-")))
+        recording, release = threading.Event(), threading.Event()
+
+        def update(**f):
+            if f.get("state") not in trn.ACTIVE:
+                recording.set()
+                release.wait(30)
+        job = {"id": "a" * 10, "key": "k", "pane": "p", "cmd": cmd("-c", "pass"),
+               "subdir": None, "export": no_tree, "update": update}
+        runner.submit(job)
+        self.assertTrue(recording.wait(30))
+        with self.assertRaises(trn.Busy):
+            runner.submit(dict(job, id="b" * 10))
+        release.set()
+        self.assertTrue(wait_for(lambda: not runner.busy(), timeout=30))
+        runner.submit(dict(job, id="c" * 10, update=lambda **f: None))   # control: free
+
+    def test_the_reader_works_on_a_pipe_fd_past_FD_SETSIZE(self):
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if soft < 2100:
+            want = 2100 if hard == resource.RLIM_INFINITY else min(2100, hard)
+            if want < 2100:
+                self.skipTest("cannot raise the fd limit")
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+            self.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (soft, hard))
+        r, w = os.pipe()
+        hi = os.dup2(r, 2000)
+        os.close(r)
+        self.addCleanup(os.close, hi)
+        os.write(w, b"x" * 10)
+        os.close(w)
+        sink = trn.HeadTail()
+        trn.drain(hi, sink, grace=2)
+        self.assertEqual(sink.total, 10)
+        with self.assertRaises(ValueError):             # control: what select did here
+            import select
+            select.select([hi], [], [], 0)
+
+    def test_hub_start_skips_the_self_check_when_no_repo_is_configured(self):
+        import hub
+        for configured, checked in ((False, False), (True, True)):   # True: the control
+            with mock.patch.object(hub.features, "is_on", return_value=True), \
+                    mock.patch.object(hub, "MGR") as mgr, \
+                    mock.patch.object(trn, "any_configured", return_value=configured), \
+                    mock.patch.object(msb, "test_available",
+                                      return_value=(True, "")) as avail:
+                hub.test_sandbox_check()
+            self.assertEqual(avail.called, checked, configured)
+            if sys.platform == "darwin":                 # the janitor starts either way
+                self.assertTrue(mgr.test_runner.return_value.start.called)
+
+    def test_a_result_replaces_the_record_and_never_mutates_it(self):
+        import sessions
+        recs = [{"id": "a" * 10, "state": "running"}]
+        old = recs[0]
+        saved = []
+
+        class P:
+            tests = recs
+            def save_meta(self):
+                saved.append([dict(t) for t in self.tests])
+            def emit(self, *a, **k):
+                pass
+        p = P()
+        m = sessions.Manager.__new__(sessions.Manager)
+        m._test_done(p, "a" * 10, {"state": "passed", "exit": 0})
+        self.assertEqual(old["state"], "running")          # the old record is untouched
+        self.assertEqual(p.tests[0]["state"], "passed")
+        self.assertIn("ended", p.tests[0])
+        self.assertEqual(saved[-1][0]["state"], "passed")
+
+
 # ── the Manager: the badge on a real own-branch pane ─────────────────────
 
 class BadgeCase(LifecycleCase):

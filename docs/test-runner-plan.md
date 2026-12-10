@@ -410,6 +410,31 @@ delete scratch if a member is still alive.
   `/private/tmp/ctr-<uid>/<6 hex>` and `TMPDIR` is the mountpoint itself,
   as in the F4 spike; `test_BB2_16` then passes inside the sandbox.
 
+**Review fixes before merge (2026-12-10).** A high-effort review of the v1
+PR found these; each now has a test with a control that fails without it
+(`test_testrunner.ReviewFixes`):
+
+- D9 held only on the normal path. On an error (the kernel did not confirm
+  the sandbox, the reader raised), survivors of the sweep were ignored and
+  scratch was force-detached under them; the janitor did the same. Both
+  now keep the scratch and mark the sandbox unavailable.
+- The janitor ran only on the first press of Run. The hub now starts the
+  runner at boot, so a dead hub's processes and images are swept first,
+  ahead of any run.
+- The full self-check ran at every hub start, Calculator probe included,
+  on hubs with no test command configured. It now runs only when the
+  config names a repository, and otherwise on first use.
+- The self-check's listener is reachable from the LAN by design; a LAN
+  peer's connection no longer counts as the run escaping. Only this host's
+  own addresses do.
+- The per-run preflight proved the port denies on `127.0.0.1` only. It now
+  proves each denied port on `127.0.0.1`, `::1` and the LAN address.
+- A NaN timeout or a NUL in a toolchain path escaped as `ValueError` and
+  broke `/api/state`; both are refusals now. The reader uses `poll()`, so
+  a pipe fd past 1024 works. A finished run's key stays taken until its
+  result is recorded. A result replaces its record instead of mutating it,
+  and `save_meta` serializes writers of the shared `meta.json.tmp`.
+
 **Open, with what would close it.**
 
 | Gap | Closes when |

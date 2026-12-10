@@ -4416,10 +4416,13 @@ class Manager(_core.ManagerBase):
         if fields.get("state") not in _trn.ACTIVE and "state" in fields:
             fields["ended"] = _core._now()
         with self.__dict__.setdefault("_test_lock", threading.Lock()):
-            rec = next((t for t in p.tests or () if t.get("id") == tid), None)
-            if rec is None:
+            old = next((t for t in p.tests or () if t.get("id") == tid), None)
+            if old is None:
                 return
-            rec.update(fields)
+            # Copy, never mutate: save_meta on another thread may be
+            # encoding the old record and list right now.
+            rec = dict(old, **fields)
+            p.tests = [rec if t is old else t for t in p.tests]
             state = rec["state"]
         p.save_meta()
         p.emit("worktree", {"test": {"id": tid, "state": state}}, activity=False)

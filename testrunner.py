@@ -37,6 +37,7 @@ tree (worktrees.export_tree).
 import errno
 import hashlib
 import json
+import math
 import os
 import queue
 import re
@@ -142,6 +143,15 @@ def _toolchain(p):
 def validate(spec):
     """One repository's entry -> the command the hub will run, or ConfigError.
     The result is plain JSON; its digest is part of a result's key."""
+    try:
+        return _validate(spec)
+    except ConfigError:
+        raise
+    except (ValueError, TypeError, OverflowError) as e:  # NaN, an embedded NUL, ...
+        raise ConfigError(f"the entry is refused ({type(e).__name__})") from e
+
+
+def _validate(spec):
     if not isinstance(spec, dict):
         raise ConfigError("the entry must be an object with an argv list")
     argv = spec.get("argv")
@@ -164,7 +174,8 @@ def validate(spec):
     if not os.path.isfile(a0) or not os.access(a0, os.X_OK):
         raise ConfigError(f"argv[0] is not an executable file on this host: {a0!r}")
     timeout = spec.get("timeout", DEFAULT_TIMEOUT_S)
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) \
+            or not math.isfinite(timeout) or timeout <= 0:
         raise ConfigError("timeout must be a number of seconds")
     timeout = int(min(max(timeout, 1), MAX_TIMEOUT_S))
     path = spec.get("path", _msb.TEST_PATH.split(":"))
@@ -221,6 +232,12 @@ def _load(path):
                    "configured by it")
     _CONFIG_CACHE.update(sig=sig, val=val)
     return val
+
+
+def any_configured(path=None):
+    """Whether the config names any repository (valid or not)."""
+    repos, problem = _load(path)
+    return bool(repos) or bool(problem)
 
 
 def command_for(repo, path=None):
@@ -280,6 +297,13 @@ class HeadTail:
                 + tail)
 
 
+def _readable(fd, timeout):
+    """poll(), not select(): a busy hub's pipe fd can be past FD_SETSIZE."""
+    p = select.poll()
+    p.register(fd, select.POLLIN | select.POLLHUP | select.POLLERR)
+    return bool(p.poll(max(0, int(timeout * 1000))))
+
+
 def pump(fd, sink, proc, deadline):
     """Feed the run's output to `sink` until it exits (True) or `deadline`
     passes (False). Never blocks past the deadline, whatever holds the pipe."""
@@ -296,8 +320,7 @@ def pump(fd, sink, proc, deadline):
             except subprocess.TimeoutExpired:
                 pass
             continue
-        ready, _, _ = select.select([fd], [], [], min(left, 0.25))
-        if ready:
+        if _readable(fd, min(left, 0.25)):
             chunk = os.read(fd, 65536)
             if chunk:
                 sink.feed(chunk)
@@ -314,8 +337,7 @@ def drain(fd, sink, grace=DRAIN_GRACE_S):
         left = end - time.monotonic()
         if left <= 0:
             return
-        ready, _, _ = select.select([fd], [], [], left)
-        if not ready:
+        if not _readable(fd, left):
             return
         try:
             chunk = os.read(fd, 65536)
@@ -483,7 +505,11 @@ class Sandbox:
             if mount and os.path.dirname(mount) != root:
                 mount = ""                      # not a path this code wrote
             if mount:
-                _msb.test_sweep(str(d / "allow"), str(d / "deny"))
+                _killed, left = _msb.test_sweep(str(d / "allow"), str(d / "deny"))
+                if left:                        # D9: never delete under a live process
+                    _msb.test_mark_unavailable(
+                        "a test run's processes could not all be stopped")
+                    continue
             if not _msb.test_scratch_destroy(str(d / "scratch.sparseimage"), mount):
                 rmtree_nofollow(d)
 
@@ -556,13 +582,18 @@ def execute(cmd, export, subdir, backend, run_id=None, on_running=None):
                 pass
         if ctx is not None and not keep_scratch:
             try:
-                if proc is not None:
-                    backend.reap(ctx)
-                why = backend.destroy(ctx)
+                left = backend.reap(ctx) if proc is not None else []
+                if left:                          # D9, on every path: never delete
+                    _msb.test_mark_unavailable(   # under a live process
+                        "a test run's processes could not all be stopped")
+                    why = (f"{len(left)} process(es) of the run could not be stopped; "
+                           "its scratch was left in place")
+                else:
+                    why = backend.destroy(ctx)
             except Exception as e:               # noqa: BLE001
                 why = f"{type(e).__name__}: {e}"
-            if why and not out["error"]:
-                out["error"] = f"cleanup: {why}"[:400]
+            if why:                               # survivors are always worth saying
+                out["error"] = "; ".join(x for x in (out["error"], f"cleanup: {why}") if x)[:400]
     out.update(log=sink.render(), logBytes=sink.total, truncated=bool(sink.dropped))
     return out
 
@@ -603,11 +634,21 @@ class Runner:
             if len(self._active) >= QUEUE_CAP:
                 raise Busy("busy", "too many test runs are waiting; try again shortly")
             self._active[job["id"]] = (job["key"], job["pane"])
-            if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._loop, daemon=True,
-                                                name="test-runner")
-                self._thread.start()
+            self._start_locked()
         self._q.put(job)
+
+    def start(self):
+        """Start the worker now (at hub start): its janitor then clears what
+        a dead hub left before any run, and ahead of any run in the queue."""
+        with self._lock:
+            self._start_locked()
+        return self
+
+    def _start_locked(self):
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._loop, daemon=True,
+                                            name="test-runner")
+            self._thread.start()
 
     def busy(self):
         with self._lock:
@@ -628,11 +669,11 @@ class Runner:
                 res = {"state": "error", "error": f"{type(e).__name__}: {e}"[:400],
                        "log": b"", "logBytes": 0, "truncated": False, "exit": None,
                        "seconds": 0.0}
-            finally:
-                with self._lock:
-                    self._active.pop(job["id"], None)
             try:
                 job["update"](**res)
             except Exception as e:               # noqa: BLE001 — the pane may be gone
                 print(f"corral-light: test run {job['id']}: result not recorded "
                       f"({type(e).__name__}: {e})", file=sys.stderr, flush=True)
+            finally:                             # only now may the same key run again
+                with self._lock:
+                    self._active.pop(job["id"], None)

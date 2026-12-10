@@ -628,17 +628,22 @@ class PaneBase:
         return (Path(cwd).name if agent == "claude" else None) \
             or AGENTS[agent]["label"]
 
+    _META_LOCK = threading.Lock()   # one writer of any meta.json.tmp at a time
+
     def save_meta(self, closed=False):
-        """Write the metadata needed to rebuild this pane after a restart."""
-        try:
-            data = {k: getattr(self, k, None) for k in self.META_KEYS}
-            data["closed"] = closed
-            # Atomic: a truncated meta.json would drop the pane from the roster.
-            tmp = self.dir / "meta.json.tmp"
-            tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-            os.replace(tmp, self.dir / "meta.json")
-        except OSError:
-            pass
+        """Write the metadata needed to rebuild this pane after a restart.
+        Threads share the tmp name, so writers are serialized: two at once
+        could os.replace a mixed file into place."""
+        with self._META_LOCK:
+            try:
+                data = {k: getattr(self, k, None) for k in self.META_KEYS}
+                data["closed"] = closed
+                # Atomic: a truncated meta.json would drop the pane from the roster.
+                tmp = self.dir / "meta.json.tmp"
+                tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+                os.replace(tmp, self.dir / "meta.json")
+            except OSError:
+                pass
 
     def _read_events(self):
         """The last MAX_EVENTS events, reading only the file's tail."""
