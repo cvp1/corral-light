@@ -792,7 +792,10 @@ def test_scratch_destroy(image, mountpoint):
     a run left there (a link, a locked dir) is followed. -> '' or why not."""
     why = ""
     if mountpoint and os.path.ismount(mountpoint):
-        for extra in ((), (), ("-force",)):
+        # A volume that was just full, or that Spotlight is still looking
+        # at, answers "busy" for a moment (seen on a CI runner): ask again,
+        # then force. Every process of the run is already dead by now.
+        for extra in ((), (), ("-force",), ("-force",), ("-force",), ("-force",)):
             try:
                 r = subprocess.run([HDIUTIL, "detach", "-quiet", *extra, mountpoint],
                                    capture_output=True, text=True, timeout=60)
@@ -803,7 +806,10 @@ def test_scratch_destroy(image, mountpoint):
                 why = ""
                 break
             why = (r.stderr or r.stdout).strip()[:200] or f"exit {r.returncode}"
-            time.sleep(0.5)
+            if not os.path.ismount(mountpoint):
+                why = ""                         # it went, whatever hdiutil said
+                break
+            time.sleep(1.5)
         if why:
             return f"could not detach scratch: {why}"      # never delete under a live mount
     if mountpoint:

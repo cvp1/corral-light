@@ -858,6 +858,10 @@ open(os.path.join(os.environ["TMPDIR"], "kid"), "w").write(str(kid.pid)); print(
         self.assertIn("stopped 28", log, (res, log))    # ENOSPC inside the image
         wrote = int(log.split("wrote ")[1].split()[0])
         self.assertLess(wrote, 64)
+        # A full scratch still detaches and deletes.
+        self.assertIsNone(res["error"])
+        runs = trn.state_dir() / "test-runs"
+        self.assertEqual(os.listdir(runs) if runs.exists() else [], [])
 
     def test_a_timeout_in_the_real_sandbox_reaps_and_cleans_up(self):
         res = trn.execute(cmd("-u", "-c", "import time; print('up'); time.sleep(600)",
