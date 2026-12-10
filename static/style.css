@@ -236,7 +236,8 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 /* A switched-off feature's static controls (app.js applyFeatOff). */
 .feat-off-modules [data-feat="modules"],.feat-off-worktrees [data-feat="worktrees"],
 .feat-off-rigs [data-feat="rigs"],.feat-off-schedule [data-feat="schedule"],
-.feat-off-transcripts [data-feat="transcripts"],.feat-off-port [data-feat="port"]{display:none!important}
+.feat-off-transcripts [data-feat="transcripts"],.feat-off-port [data-feat="port"],
+.feat-off-tests [data-feat="tests"]{display:none!important}
 /* The footer's one door to the panels (Settings): status, Settings, appearance. */
 .setbtn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:4px 8px;
   border:1px solid var(--line);border-radius:9px;background:var(--raise);color:var(--faint);
@@ -1111,6 +1112,17 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
 .chlform .grow{flex:1;min-width:16em}
 .chlform textarea{width:100%;box-sizing:border-box}
 .chlout{max-height:24vh;overflow:auto;display:flex;flex-direction:column;gap:4px;padding:6px 0}
+.revtests{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px}
+.revtests .hint{margin:4px 0 0}
+.tstrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tstnote{flex:1;min-width:120px;color:var(--dim);overflow-wrap:anywhere}
+.tstbadge{padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.tstbadge.passed{border-color:var(--sage,var(--line));color:var(--ink)}
+.tstbadge.failed,.tstbadge.timed_out,.tstbadge.error{border-color:var(--rust);color:var(--ink)}
+.tstbadge.running,.tstbadge.queued{border-color:var(--gold)}
+.tstbadge.stale{opacity:.6}
+.tstlog{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin:6px 0 0;
+  padding:6px 8px;background:var(--raise);border-radius:4px;font-size:11.5px;color:var(--dim)}
 .chl{border-left:3px solid var(--dusk);padding:4px 8px;background:var(--raise);border-radius:4px}
 .chl.stale{opacity:.5}
 .chl.bad{border-left-color:var(--rust)}

@@ -2675,6 +2675,104 @@ async function startChallenge(lane, criteria) {
   paintReview();
 }
 
+/* ── the test badge (docs/test-runner-plan.md) ───────────────────────────
+ * The operator's configured test command, run sandboxed on the frozen tree
+ * on screen. Information only: nothing in reviewActions reads it, so it can
+ * never hold back a commit or a push. A pass means the command exited 0 on
+ * this tree, not that the change is safe. */
+const TEST_GAPS = 'Runs the branch as frozen here, not merged with the base. ' +
+  'Submodules, LFS content and export-ignore files are not in the tested copy.';
+/* The badge for the tree on screen: its state, words and whether Run is offered. */
+function testBadgeModel(t, tree, files) {
+  t = t || {};
+  const list = t.attempts || [];
+  const last = list[0] || null;
+  const active = !!last && (last.state === 'queued' || last.state === 'running');
+  const stale = !!last && !active && (!!last.stale || !!(tree && last.tree !== tree));
+  const cmd = (t.argv || []).join(' ');
+  let state, text, note = '';
+  if (active) {
+    state = last.state;
+    text = last.state === 'queued' ? 'tests: queued' : 'tests: running…';
+  } else if (t.configError) {
+    state = 'unconfigured'; text = 'tests: command refused'; note = t.configError;
+  } else if (!t.configured) {
+    state = 'unconfigured'; text = 'tests: no command configured';
+    note = `Add an argv for ${t.repo || 'this repository'} to ${t.configPath || 'test-commands.json'} on the hub.`;
+  } else if (t.available === false) {
+    state = 'unavailable'; text = 'tests: sandbox unavailable'; note = t.why || '';
+  } else if (!last) {
+    state = 'none'; text = 'tests: not run on this tree';
+  } else if (stale) {
+    state = 'stale'; text = 'tests: stale';
+    note = `The last run, ${testStateWords(last)}, was of an older tree or command.`;
+  } else {
+    state = last.state; text = 'tests: ' + testStateWords(last); note = last.error || '';
+  }
+  const touched = (files || []).some(f => /(^|\/)\.gitattributes$/.test(String(f.path || '')));
+  const earlier = !active && !stale && last
+    ? list.filter(a => a !== last && a.key === last.key && a.state !== last.state).length : 0;
+  return { state, text, note, stale, active, last, cmd,
+           history: earlier ? `${earlier} earlier run${earlier === 1 ? '' : 's'} of this tree ended differently` : '',
+           gaps: TEST_GAPS + (touched ? ' This change edits .gitattributes, which can leave files out.' : ''),
+           canRun: !!tree && !!t.configured && !t.configError && t.available !== false && !active };
+}
+/* One attempt in words. A pass is worded as what it is: an exit code. */
+function testStateWords(a) {
+  const secs = a.seconds != null ? ` in ${a.seconds}s` : '';
+  const nth = a.n > 1 ? ` on retry ${a.n}` : '';
+  return a.state === 'passed' ? `command exited 0${nth}${secs}`
+    : a.state === 'failed' ? `failed, exit ${a.exit}${nth}${secs}`
+    : a.state === 'timed_out' ? `timed out after ${a.timeout}s`
+    : a.state === 'unavailable' ? 'sandbox unavailable, nothing ran'
+    : a.state === 'error' ? 'could not run' : String(a.state || '');
+}
+function paintTests(p, snap) {
+  const box = $('#rev-tests');
+  if (!box) return;
+  const m = testBadgeModel(p && p.worktree && p.worktree.tests, snap && snap.tree,
+                           snap && (snap.diff || {}).files);
+  const badge = $('#tst-badge');
+  badge.textContent = m.text;
+  badge.className = 'tstbadge ' + m.state;
+  $('#tst-note').textContent = [m.note, m.history].filter(Boolean).join(' · ');
+  $('#tst-gaps').textContent = (m.cmd ? `Command: ${m.cmd}. ` : '') + m.gaps +
+    ' Information only: it never blocks commit or push.';
+  const run = $('#tst-run');
+  run.disabled = R.busy || R.loading || !m.canRun;
+  run.textContent = m.last && !m.stale ? 'Run again' : 'Run tests';
+  const show = $('#tst-show'), log = $('#tst-log');
+  const has = !!m.last && !m.active && m.last.logBytes > 0;
+  show.classList.toggle('hide', !has);
+  show.dataset.id = has ? m.last.id : '';
+  if (!has || log.dataset.id !== m.last.id) { log.classList.add('hide'); log.textContent = ''; log.dataset.id = ''; }
+}
+async function runTests() {
+  if (!R.snap) return;
+  try {
+    await api('/api/session/worktree/test', { pane: R.pane, tree: R.snap.tree });
+    await refresh();
+  } catch (e) {
+    toast((e.body && e.body.error) || e.message, true);
+  }
+  paintReview();
+}
+async function showTestLog() {
+  const log = $('#tst-log'), id = $('#tst-show').dataset.id;
+  if (!id) return;
+  if (!log.classList.contains('hide') && log.dataset.id === id) { log.classList.add('hide'); return; }
+  try {
+    const q = new URLSearchParams({ pane: R.pane, id });
+    const r = await api('/api/session/worktree/testlog?' + q);
+    // Untrusted output from the code under test: plain text, never markup.
+    log.textContent = r.log || '';
+    log.dataset.id = id;
+    log.classList.remove('hide');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
 /* The review dialog. R.snap is what is on screen; every action posts from it. */
 const R = { pane: null, snap: null, busy: false, loading: false, reason: '', done: null,
             painted: null };
@@ -2806,6 +2904,7 @@ function paintReview() {
         .filter(Boolean).join(' ')
     : '';
   paintChallenge(p, snap);
+  paintTests(p, snap);
 }
 
 function wireReview() {
@@ -2825,6 +2924,8 @@ function wireReview() {
   $('#rev-remote').onchange = paintReview;
   $('#rev-pr').onchange = paintReview;
   $('#chl-start').onclick = () => startChallenge($('#chl-lane').value, $('#chl-criteria').value);
+  $('#tst-run').onclick = runTests;
+  $('#tst-show').onclick = showTestLog;
   $('#rev-refresh').onclick = () => { R.reason = ''; R.done = null; loadReview(); };
   $('#rev-commit').onclick = () => run(
     () => api('/api/session/worktree/commit',
@@ -5419,7 +5520,8 @@ function connect() {
       if (d.summary) p.worktree.summary = d.summary;
       if (d.reviewed) p.worktree.reviewedDigest = d.reviewed;
       // A challenge changed state: pull the record, repaint an open review of it.
-      if (d.challenge) refresh().then(() => {
+      // A challenge or a test run changed state: pull the record, repaint an open review of it.
+      if (d.challenge || d.test) refresh().then(() => {
         const dlg = $('#revdlg');
         if (dlg && dlg.open && R.pane === p.id) paintReview();
       }).catch(() => {});

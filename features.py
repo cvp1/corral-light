@@ -33,6 +33,12 @@ FEATURES = {
         "desc": "A pane on its own git branch, with snapshot, challenge, commit and publish",
         "routes": ("/api/session/worktree",),   # also covers /api/session/worktrees
     },
+    "tests": {
+        "label": "Test runs on the review card",
+        "desc": "Run the repository's configured test command on a review's frozen tree, "
+                "sandboxed; the badge is information only",
+        "routes": ("/api/session/worktree/test",),   # also covers .../testlog
+    },
     "rigs": {
         "label": "Rigs and roles",
         "desc": "Saved seat sets and role presets for new panes",

@@ -467,6 +467,17 @@
       </div>
       <div id="chl-out" class="chlout"></div>
     </details>
+    <!-- The test badge (docs/test-runner-plan.md): information only, never a gate. -->
+    <div id="rev-tests" class="revtests" data-feat="tests">
+      <div class="tstrow">
+        <span id="tst-badge" class="tstbadge none"></span>
+        <span id="tst-note" class="tstnote"></span>
+        <button type="button" class="btn" id="tst-show">Show output</button>
+        <button type="button" class="btn" id="tst-run">Run tests</button>
+      </div>
+      <p class="hint" id="tst-gaps"></p>
+      <pre id="tst-log" class="tstlog hide"></pre>
+    </div>
     <label>Commit message<input id="rev-msg" autocomplete="off"
            placeholder="what this change does"></label>
     <div class="revpub">

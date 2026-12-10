@@ -4225,6 +4225,15 @@ from test_review_at_end import ThePolicy, TheFlag, TheCreateRoute  # noqa: F401,
 # 10x UX Part C: the blind challenge.
 from test_challenge import (Refusals, TheRun, ThePrompt, ReviewerModes,  # noqa: F401,E402
                             Sandboxed as ChallengeSandboxed, TheRoute as ChallengeRoute)
+# The test runner behind the review card's badge (docs/test-runner-plan.md):
+# F3, F6 and F7, the queue, the Manager and routes; the real sandbox on a Mac.
+from test_testrunner import (TheCommand as TestRunCommand, TheLog as TestRunLog,  # noqa: F401,E402
+                             TheTree as TestRunTree, TheQueue as TestRunQueue,
+                             TheBadge as TestRunBadge, TheRoutes as TestRunRoutes,
+                             NoSandboxNoRun as TestRunNoSandbox,
+                             TheSandbox as TestRunSandbox,
+                             TheWholePath as TestRunWholePath,
+                             ReviewFixes as TestRunReviewFixes)
 # The reviewer sandbox: egress policy, sign-in lifetimes, the proxy.
 from test_review_sandbox import (EgressPolicy, SignInLifetime, TheGate,  # noqa: F401,E402
                                  TheArgv as SandboxArgv, TheProxy as EgressProxy,

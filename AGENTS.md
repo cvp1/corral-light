@@ -34,6 +34,7 @@ restart does not end it. Python 3.9+, no third-party packages, no build step.
 | Server, routes, state document | `hub.py` |
 | Panes, agents, permissions, worktree review | `sessions.py`, `corral_core/sessions.py`, `keeper.py` |
 | Own-branch worktrees and their review | `worktrees.py`, `challenge.py`, `review_sandbox.py` |
+| Test runs on the review card (badge only) | `testrunner.py`, `module_sandbox.py` (test profile, reaper), `docs/test-runner-plan.md` |
 | Multi-vendor panels | `panel.py`, `panel_mcp.py` |
 | Scheduled jobs | `schedule.py` (the CLI calls it `later`) |
 | Feature switches | `features.py` |

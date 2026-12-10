@@ -1161,6 +1161,73 @@ def _snapshot_locked(entry, tmp_dir=None, pin=True):
             "ignored": {"count": len(ignored), "sample": ignored[:IGNORED_SAMPLE]}}
 
 
+def review_tree(entry):
+    """The tree the newest review snapshot froze (the one pinned by
+    snapshot()), or None when there is none."""
+    r = git(["rev-parse", "--verify", "--quiet", REVIEW_REF + entry["id"] + "^{tree}"],
+            cwd=entry["path"], check=False)
+    oid = r.text.strip()
+    return oid if r.rc == 0 and oid else None
+
+
+EXPORT_TIMEOUT_S = 300
+
+
+def export_tree(entry, tree, dest, max_bytes, timeout=EXPORT_TIMEOUT_S):
+    """Write the frozen `tree` into the existing empty dir `dest`.
+
+    Streams `git archive` from the repository's common dir: no worktree, no
+    checkout, no .git in `dest`. Members that would land outside `dest`
+    (absolute names, links that escape) are left out by tarfile's data
+    filter, so nothing here follows a link out of the tree. More than
+    `max_bytes` of content raises Refused("size"). Not in the copy, by
+    design: submodule and LFS content, and anything the tree's own
+    .gitattributes marks export-ignore.
+    """
+    import tarfile
+    total = 0
+
+    def keep(member, path):
+        nonlocal total
+        try:
+            m = tarfile.data_filter(member, path)
+        except tarfile.FilterError:
+            return None                      # a link out of the tree: left out
+        total += m.size or 0
+        if total > max_bytes:
+            raise Refused("size", "this branch's tree is too big to copy out")
+        return m
+    cmd = [GIT_BIN, "--git-dir", str(entry["common_dir"]), "archive", "--format=tar", tree]
+    _iso_log(entry["common_dir"])
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            stdin=subprocess.DEVNULL, env=git_env(), start_new_session=True)
+    err = []
+    reader = threading.Thread(target=_drain, args=(proc.stderr, ERR_SNIPPET, err), daemon=True)
+    reader.start()
+    timer = threading.Timer(timeout, _kill_group, args=(proc,))
+    timer.daemon = True
+    timer.start()
+    try:
+        with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
+            tf.extractall(dest, filter=keep)
+    except tarfile.TarError as e:
+        _kill_group(proc)
+        reader.join(KILL_GRACE_S)
+        text = err[0].decode("utf-8", "replace") if err else ""
+        raise GitError(cmd, proc.poll(), text or str(e)) from None
+    except BaseException:
+        _kill_group(proc)
+        raise
+    finally:
+        timer.cancel()
+        proc.stdout.close()
+    rc = proc.wait()
+    reader.join(KILL_GRACE_S)
+    if rc != 0:
+        raise GitError(cmd, rc, err[0].decode("utf-8", "replace") if err else "")
+    return dest
+
+
 def _path_fields(raw):
     """JSON-safe path fields: `path`, plus `path_b64` when the bytes are not UTF-8."""
     try:

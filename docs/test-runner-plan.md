@@ -1,9 +1,11 @@
 # Test runner on the review card — plan
 
-Status: PLAN, v1, 2026-10-16. Phase 0 started 2026-12-09: the operator
-decided §6 (all three as written; the badge never blocks). On macOS, F1,
-F1b, F2, F4, F5 and F8 pass (F4 with two named exceptions); see §7.
-Nothing in the hub is built yet. Reviewed in one round by a
+Status: v1 BUILT, 2026-12-10, macOS on Apple silicon only; "What shipped" in §7
+says exactly what is and is not in it. Plan v1 is from 2026-10-16. The
+operator decided §6 on 2026-12-09 (all three as written; the badge never
+blocks). Phase 0 on macOS: F1, F1b, F2, F4, F5 and F8 pass (F4 with two
+named exceptions); F3, F6 and F7 are unit tests in `test_testrunner.py`.
+Reviewed in one round by a
 three-vendor panel (Codex, Grok, Gemini). The charge and the three answers
 are in `reviews/2026-10-16-test-runner-panel/`. All three said "build with
 changes". This version folds those changes in. §6 lists the decisions the
@@ -304,7 +306,7 @@ two that do not, both understood:
 | Change | Why (what failed) |
 |---|---|
 | `setsid`/`setpgid` no longer denied | `subprocess(start_new_session=True)` failed; this repo's git helpers use it. The deny was never what reaped: F1 under the real profile with setsid allowed passes, and its `--no-sweep` control leaves three escapes alive, a plain setsid daemon among them. So the sweep is load-bearing and the group kill is a first pass. |
-| Loopback allowed, minus every port already listening outside | Suites start their own servers on 127.0.0.1. The profile denies outbound to every TCP port with an outside listener at run start (`lsof`; 42 here, the hub's among them). F1b: the hub is refused on 127.0.0.1 and on the LAN address. **Not covered:** a listener that starts outside *during* a run. |
+| Loopback allowed, minus every port already listening outside | Suites start their own servers on 127.0.0.1. The profile denies outbound to every TCP port with an outside listener at run start (`lsof`; 42 here, the hub's among them). F1b: the hub is refused on 127.0.0.1 and on the LAN address. **Not covered:** a listener that starts outside *during* a run. **Corrected 2026-12-10:** as ordered in the spike this deny held only for some port numbers; see "Found while porting" below. |
 | Unix sockets under scratch only | Corral's pane keeper listens on one. tmux's and the hub's sockets stay out. |
 | Read `/dev/fd` | Without it Python's `close_fds` closes every fd up to the limit (1,048,576 here): ~95 ms per spawn, suites 4–6x slower. This was the whole slowdown. |
 | List (names only) the directories above scratch | macOS case folding (`worktrees._true_case`) walks them. `/tmp` is listable by every local user already. |
@@ -314,7 +316,131 @@ Also seen: `/usr/bin/git` is an xcrun shim that needs
 `/Library/Developer/CommandLineTools`; with Homebrew git first in the
 hub-set `PATH` it is not needed, and the plan does not open it.
 
-**F3** (`./run` refused) is a check on hub config code that does not exist
-yet; it ships as a unit test with that code. **F6, F7:** not yet run. F6 (a 1 GiB log) and F7 (a symlink out of the
-tree) test the hub's reader and export code, so they ship with it.
+**F3, F6, F7 — PASS, as unit tests (2026-12-10).** `test_testrunner.py`,
+run in CI on Linux; each has a control that fails when the guard is removed.
 
+- **F3** (`TheCommand`): `./run`, `run`, `pytest` and any other relative
+  `argv[0]` are refused, as is a shell string, an `argv[0]` inside scratch
+  (directly or through a link), and a `PATH` entry inside scratch. The same
+  refusal is checked at the Manager and over the route. Control: the same
+  entry with an absolute interpreter is accepted.
+- **F6** (`TheLog`): a command prints 1 GiB through the real reader. All
+  1 GiB is read (the child never blocks), the kept log is at most 64 KiB +
+  192 KiB plus one marker line, and the hub's peak traced memory stays
+  under 8 MiB. Control: the same measurement on a reader with no cap sees
+  the growth.
+- **F7** (`TheTree`): a tree with an absolute link, a relative link and a
+  directory link out of it. The export leaves all three out (a link that
+  stays inside is kept); the cleanup unlinks links and never follows them,
+  and refuses a path that is itself a link; a pane subdir that is a link
+  out of the tree is refused as the working directory. Controls: the same
+  archive unpacked with no filter reaches the canary, and a walk that
+  follows links empties the target.
+
+### What shipped (v1, 2026-12-10)
+
+**To turn it on**, add the repository to the hub's own config and open a
+review card. No restart.
+
+```json
+~/.config/corral-light/test-commands.json
+{"repos": {"/path/to/repo": {"argv": ["/opt/homebrew/bin/python3", "-m", "unittest"],
+                             "timeout": 180}}}
+```
+
+Optional per repository: `path` (the `PATH` inside, absolute dirs),
+`toolchains` (more read-only prefixes), `env`, `scratch_mb` (default 2048).
+The `tests` feature switch turns the whole thing off.
+
+| Design | Shipped | Where |
+|---|---|---|
+| D1 command from hub config, absolute `argv[0]` | yes | `testrunner.validate` |
+| D2 macOS test profile, reaper | yes, Apple silicon only | `module_sandbox.build_test_argv`, `test_sweep` |
+| D2 Linux profile | **no**: Phase 0 never ran on Linux, so Linux reports unavailable | `module_sandbox.test_available` |
+| D3 operator toolchain prefixes | yes; home secrets and caches refused even when named | `testrunner._toolchain` |
+| D3 hub-built dependency dirs | **no**: a suite that needs installed packages beyond a toolchain prefix fails, as `failed`, not as "dependencies not built" | — |
+| D4 frozen tree by `git archive` | yes; the tree must be the one the newest snapshot pinned | `worktrees.export_tree`, `review_tree` |
+| D5 result key | yes; the dependency part is the constant `none`. A result is **not** shared between two worktrees with the same tree | `testrunner.result_key` |
+| D6 manual Run, one at a time, timeout ceiling 600 s | yes | `testrunner.Runner` |
+| D7 head and tail of the pipe, plain text | yes; the log is a file beside the pane's meta, never in the tree | `testrunner.HeadTail`, `pump`, `drain` |
+| D8 states, attempts kept | yes; 8 attempts per pane | `sessions.Pane.test_view` |
+| D9 restart, cleanup, expiry | yes; a stopped hub's scratch is detached and deleted at the next first run | `testrunner.Sandbox.janitor` |
+| Badge never blocks | yes: no branch action reads a result (a test holds that) | `TheBadge` |
+
+**The startup self-check.** At hub start, and again 60 s after a failure,
+`module_sandbox.test_available()` runs F1 and F1b for real under the real
+profile: four children that try to outlive the run, then `launchctl submit`,
+`launchctl bootstrap`, `open -a`, a tmux server, a loopback listener on the
+loopback and LAN addresses, the internet, and the `sandbox_check` static
+list. Any escape, or `sandbox_check` not seeing the run's sandbox, reports
+the test sandbox unavailable and nothing runs. It takes about a second.
+Each run also asks the kernel to confirm its first process is in the run's
+sandbox before reading a byte from it, and after the sweep it refuses to
+delete scratch if a member is still alive.
+
+**Found while porting the profile, and fixed (2026-12-10).**
+
+- **The loopback port denies did not hold for every port.** The spike's
+  profile put the per-port denies straight after the loopback allow, with
+  the unix-socket allow after them. In that order the deny held for some
+  port numbers and not others: about half of freshly bound ports were
+  reachable, the same profile text always answering the same way. F1b had
+  tried one port, the hub's, and it happened to be refused. With the denies
+  last in the profile they held 100 of 100. Because the cause is the
+  profile compiler's and not understood beyond the ordering, every run now
+  proves it for its own text: `test_preflight` connects to every denied
+  port from inside the exact profile and the run does not start unless
+  each one answers `EPERM`. `TheSandbox` holds the regression (24 ports)
+  and its control (a listener left out of the denies is reached).
+- **"localhost" in a Seatbelt rule is every address of this host**, the
+  LAN address included, not only 127.0.0.1. The port denies cover it, and
+  the self-check now probes the LAN address too. Non-local addresses and
+  DNS are refused (measured).
+- **`lsof` lists only this user's listeners.** On macOS 27 an unprivileged
+  `netstat` shows no sockets at all, so another user's listeners cannot be
+  found. The profile therefore also denies loopback ports 1 to 1023, 3283
+  and 5900 outright, and every UDP port this user has bound. Still not
+  covered: another user's listener above 1023, and any listener that
+  starts during a run.
+
+- **"A short scratch path" has a number.** With scratch mounted at
+  `/private/tmp/corral-tr-<uid>/<10 hex>` and `TMPDIR` one level below it,
+  this repository's keeper socket no longer fit in 104 bytes and every
+  pane in the suite died at start. Scratch is now mounted at
+  `/private/tmp/ctr-<uid>/<6 hex>` and `TMPDIR` is the mountpoint itself,
+  as in the F4 spike; `test_BB2_16` then passes inside the sandbox.
+
+**Review fixes before merge (2026-12-10).** A high-effort review of the v1
+PR found these; each now has a test with a control that fails without it
+(`test_testrunner.ReviewFixes`):
+
+- D9 held only on the normal path. On an error (the kernel did not confirm
+  the sandbox, the reader raised), survivors of the sweep were ignored and
+  scratch was force-detached under them; the janitor did the same. Both
+  now keep the scratch and mark the sandbox unavailable.
+- The janitor ran only on the first press of Run. The hub now starts the
+  runner at boot, so a dead hub's processes and images are swept first,
+  ahead of any run.
+- The full self-check ran at every hub start, Calculator probe included,
+  on hubs with no test command configured. It now runs only when the
+  config names a repository, and otherwise on first use.
+- The self-check's listener is reachable from the LAN by design; a LAN
+  peer's connection no longer counts as the run escaping. Only this host's
+  own addresses do.
+- The per-run preflight proved the port denies on `127.0.0.1` only. It now
+  proves each denied port on `127.0.0.1`, `::1` and the LAN address.
+- A NaN timeout or a NUL in a toolchain path escaped as `ValueError` and
+  broke `/api/state`; both are refusals now. The reader uses `poll()`, so
+  a pipe fd past 1024 works. A finished run's key stays taken until its
+  result is recorded. A result replaces its record instead of mutating it,
+  and `save_meta` serializes writers of the shared `meta.json.tmp`.
+
+**Open, with what would close it.**
+
+| Gap | Closes when |
+|---|---|
+| Linux | F1, F2, F4, F5, F8 run under a bubblewrap test profile with a size-capped scratch; until then `test_available()` says no there |
+| Intel Macs | the `sandbox_check` call is checked on x86-64 (its variadic arguments are passed differently) |
+| Dependency dirs (D3) | an operator-started, sandboxed install step exists; F4's npm case then moves from the spike to a test |
+| A listener that starts during a run | not closable from the profile; a VM is the answer if this matters |
+| `export-ignore` shown per card | the badge states the gap on every card and calls out a diff that edits `.gitattributes`; it does not parse the attribute |
