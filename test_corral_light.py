@@ -4232,7 +4232,8 @@ from test_testrunner import (TheCommand as TestRunCommand, TheLog as TestRunLog,
                              TheBadge as TestRunBadge, TheRoutes as TestRunRoutes,
                              NoSandboxNoRun as TestRunNoSandbox,
                              TheSandbox as TestRunSandbox,
-                             TheWholePath as TestRunWholePath)
+                             TheWholePath as TestRunWholePath,
+                             ReviewFixes as TestRunReviewFixes)
 # The reviewer sandbox: egress policy, sign-in lifetimes, the proxy.
 from test_review_sandbox import (EgressPolicy, SignInLifetime, TheGate,  # noqa: F401,E402
                                  TheArgv as SandboxArgv, TheProxy as EgressProxy,
