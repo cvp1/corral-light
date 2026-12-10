@@ -552,6 +552,71 @@ check(!reviewKey(k('R'), true, false) && !reviewKey(k('e'), true, false), 'only 
 check(/reviewKey\(/.test(src.slice(src.indexOf('const KEYS = ['), src.indexOf('function isTypingTarget'))),
       'T-UI-13 the KEYS table dispatches r through reviewKey');
 
+/* ── the test badge (docs/test-runner-plan.md) ──────────────────────────── */
+{
+  const GAPS = 'gaps.';
+  const model = load('testBadgeModel', ['testStateWords'], { TEST_GAPS: GAPS });
+  const cfg = { configured: true, available: true, argv: ['/usr/bin/python3', '-m', 'unittest'],
+                repo: '/r', configPath: '/c/test-commands.json', attempts: [] };
+  const run = (o) => ({ id: 'a1', key: 'k', tree: 't1', state: 'passed', n: 1, seconds: 2.5,
+                        timeout: 180, logBytes: 10, ...o });
+
+  let m = model({ configured: false, repo: '/r', configPath: '/c/test-commands.json' }, 't1', []);
+  eq([m.state, m.canRun], ['unconfigured', false], 'D8 no command: unconfigured, no Run');
+  check(/\/c\/test-commands\.json/.test(m.note) && /\/r/.test(m.note), 'unconfigured says where the command goes');
+  m = model({ configured: false, configError: 'argv[0] must be an absolute path' }, 't1', []);
+  eq([m.state, m.canRun, m.note], ['unconfigured', false, 'argv[0] must be an absolute path'],
+     'F3 a refused command shows its reason and offers no Run');
+  m = model({ ...cfg, available: false, why: 'no Seatbelt' }, 't1', []);
+  eq([m.state, m.canRun, m.note], ['unavailable', false, 'no Seatbelt'], 'D8 unavailable: no Run, with why');
+  m = model(cfg, 't1', []);
+  eq([m.state, m.canRun, m.text], ['none', true, 'tests: not run on this tree'], 'no attempt yet: Run is offered');
+  eq(model({ ...cfg, available: null }, 't1', []).canRun, true, 'an unchecked sandbox still offers Run: the hub decides');
+  eq(model(cfg, null, []).canRun, false, 'no snapshot on screen: nothing to run');
+
+  m = model({ ...cfg, attempts: [run({})] }, 't1', []);
+  eq([m.state, m.text], ['passed', 'tests: command exited 0 in 2.5s'], 'D8 a pass is worded as an exit code');
+  check(!/safe|verified|✓/.test(m.text), 'a pass never claims the change is safe');
+  m = model({ ...cfg, attempts: [run({ state: 'failed', exit: 3 })] }, 't1', []);
+  eq([m.state, m.text, m.canRun], ['failed', 'tests: failed, exit 3 in 2.5s', true], 'failed carries the exit code');
+  eq(model({ ...cfg, attempts: [run({ state: 'timed_out' })] }, 't1', []).text,
+     'tests: timed out after 180s', 'timed_out names the limit');
+  m = model({ ...cfg, attempts: [run({ state: 'error', error: 'no space' })] }, 't1', []);
+  eq([m.state, m.note], ['error', 'no space'], 'an error shows why there is no result');
+  for (const s of ['queued', 'running']) {
+    m = model({ ...cfg, attempts: [run({ state: s })] }, 't1', []);
+    eq([m.state, m.canRun, m.active], [s, false, true], `${s}: one attempt at a time`);
+  }
+  // D5: another tree, or the hub's stale mark, is stale and never a pass.
+  m = model({ ...cfg, attempts: [run({})] }, 't2', []);
+  eq([m.state, m.stale, m.canRun], ['stale', true, true], 'D5 a result of another tree is stale');
+  check(!/exited 0$/.test(m.text) && m.text === 'tests: stale', 'a stale pass is not shown as a pass');
+  eq(model({ ...cfg, attempts: [run({ stale: true })] }, 't1', []).state, 'stale', 'D5 the hub\'s stale mark counts');
+  // D8: a retry that passes does not erase the earlier failure.
+  m = model({ ...cfg, attempts: [run({ id: 'a2', n: 2 }), run({ state: 'failed', exit: 1 })] }, 't1', []);
+  eq(m.text, 'tests: command exited 0 on retry 2 in 2.5s', 'D8 passed on retry 2');
+  check(/1 earlier run of this tree ended differently/.test(m.history), 'D8 the earlier failure is still named');
+  // D4: the gaps are stated, and .gitattributes in the diff is called out.
+  check(model(cfg, 't1', []).gaps === GAPS, 'D4 the known gaps ride on every badge');
+  check(/\.gitattributes/.test(model(cfg, 't1', [{ path: 'sub/.gitattributes' }]).gaps),
+        'D4 a change to .gitattributes is called out');
+  check(/not merged with the base/.test(src) && /Submodules, LFS/.test(src), 'D4/D5 the gap text is in the page');
+
+  // Information only: nothing that commits or pushes reads the badge.
+  for (const name of ['reviewActions'])
+    check(!/tests|tst-|testBadge/.test(fn(name)), `${name} never reads the test badge`);
+  check(/never blocks commit or push/.test(fn('paintTests')), 'the badge says it never blocks');
+  // Untrusted output: text only (D7).
+  check(/log\.textContent = r\.log/.test(fn('showTestLog')) && !/innerHTML/.test(fn('showTestLog')) &&
+        !/innerHTML/.test(fn('paintTests')), 'D7 the log is rendered as plain text');
+  check(/'\/api\/session\/worktree\/test'/.test(fn('runTests')) && /tree: R\.snap\.tree/.test(fn('runTests')),
+        'Run posts the tree on screen');
+  check(/d\.test/.test(src), 'a test event repaints');
+  check(/id="rev-tests"[^>]*data-feat="tests"/.test(html), 'the badge is hidden when the feature is off');
+  for (const id of ['tst-badge', 'tst-note', 'tst-run', 'tst-show', 'tst-log', 'tst-gaps'])
+    check(new RegExp(`id="${id}"`).test(html), `index.html has #${id}`);
+}
+
 /* ── SSE and markup ─────────────────────────────────────────────────────── */
 check(/ev\.kind === 'worktree'/.test(fn('connect')) && /p\.worktree\.summary = d\.summary/.test(fn('connect')),
       'one SSE line mirrors worktree events into p.worktree.summary');

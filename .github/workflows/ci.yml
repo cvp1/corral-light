@@ -94,6 +94,14 @@ jobs:
       - name: Module, fetcher and update tests
         run: |
           "$PY" -B -m unittest -v test_modules test_module_fetch test_update
+      # The test runner's sandbox (docs/test-runner-plan.md §7). Same rule as
+      # above: it must be available here, or its tests would pass by skipping.
+      - name: The test sandbox passes its self-check (F1, F1b)
+        run: |
+          "$PY" -B -c "import sys, module_sandbox as m; ok, why = m.test_available(); print(ok, why); sys.exit(0 if ok else 1)"
+      - name: Test runner in the real sandbox, with its negative controls
+        run: |
+          "$PY" -B -m unittest -v test_testrunner.TheSandbox test_testrunner.TheWholePath test_testrunner.TheCommand test_testrunner.TheLog
 
   secrets:
     runs-on: ubuntu-latest

@@ -666,6 +666,10 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "reviewed":
                 r = MGR.worktree_mark_reviewed(pane, _oid(b.get("tree")),
                                                shown=str(b.get("digest") or "")[:64] or None)
+            elif action == "test":
+                # Information only (docs/test-runner-plan.md): the badge
+                # never gates commit, push or merge.
+                r = {"test": MGR.worktree_test(pane, _oid(b.get("tree")))}
             elif action == "challenge":
                 r = {"challenge": MGR.worktree_challenge(pane, str(b.get("lane") or ""),
                                                          str(b.get("criteria") or ""))}
@@ -915,6 +919,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._worktree_probe((q.get("cwd") or [""])[0])
         if p == "/api/session/worktrees":
             return self._json({"worktrees": MGR.worktree_list()})
+        if p == "/api/session/worktree/testlog":
+            # One test run's kept output. Untrusted text: the page renders
+            # it with textContent only.
+            try:
+                return self._json({"log": MGR.worktree_test_log(
+                    (q.get("pane") or [""])[0], (q.get("id") or [""])[0])})
+            except (KeyError, ValueError) as e:
+                return self._json({"error": str(e)[:200]}, 404)
 
         if p == "/api/pair/key/list":
             # What Security keys shows. No spki, no counters. `origin` is
@@ -1610,7 +1622,8 @@ def _reports_loop():
 # Spelled out, so the front end's route check can see each one.
 WORKTREE_POSTS = ("/api/session/worktree/snapshot", "/api/session/worktree/commit",
                   "/api/session/worktree/publish", "/api/session/worktree/discard",
-                  "/api/session/worktree/challenge", "/api/session/worktree/reviewed")
+                  "/api/session/worktree/challenge", "/api/session/worktree/reviewed",
+                  "/api/session/worktree/test")
 
 _OID_RE = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
@@ -1673,6 +1686,19 @@ def write_pidfile():
               flush=True)
 
 
+def test_sandbox_check():
+    """At hub start: re-run the test sandbox's falsifiers (F1, F1b). The
+    result is what the review card's badge reports; a failure is logged
+    once, a pass is silent. Skipped where the feature is off."""
+    import module_sandbox
+    if not features.is_on("tests"):
+        return None
+    ok, why = module_sandbox.test_available()
+    if not ok and sys.platform == "darwin":
+        print(f"corral-light: test runner unavailable: {why}", file=sys.stderr, flush=True)
+    return ok, why
+
+
 def install_shutdown_handler():
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, _on_shutdown_signal)
@@ -1690,6 +1716,7 @@ def serve(bind=BIND, port=PORT):
     # Module collectors, each a time-boxed sandboxed subprocess (§4.1 M1).
     modules.RUNNER = modules.Runner().start()
     threading.Thread(target=_reports_loop, name="module-reports", daemon=True).start()
+    threading.Thread(target=test_sandbox_check, name="test-sandbox-check", daemon=True).start()
     # Where a pane's seat-tools child dials this hub: loopback when bound to
     # all interfaces, else the bound address.
     sessions._core.PEER_HUB_URL = (

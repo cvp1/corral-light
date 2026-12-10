@@ -29,6 +29,8 @@ import mcp
 import worktrees as _wt
 import challenge as _chl
 import review_sandbox as _sbx
+import module_sandbox as _sbx_mod
+import testrunner as _trn
 import review_egress as _egress
 import module_feed as _feed
 import progress_mcp
@@ -55,6 +57,8 @@ ADAPTER = Path(os.environ.get("CORRAL_CLAUDE_ADAPTER",
 # Pane/Manager behaviour shared with the full Corral lives in corral_core;
 # bounds are re-exported by name for importers of this module.
 from corral_core import sessions as _core                        # noqa: E402
+
+MAX_TEST_ATTEMPTS = 8        # test runs kept per pane, newest first
 
 # Set by the hub to hublink.Service.reopen_refusal: why a pane may not be
 # reopened here (it was handed to another hub), or None.
@@ -1247,6 +1251,10 @@ class Pane(_core.PaneBase):
     META_KEYS = _core.PaneBase.META_KEYS + ("worktree_id", "review_at_end", "reviewed_digest",
                                             "challenges", "challenge_of", "review_tree",
                                             "review_sandboxed", "title_named",
+                                            # tests: test-run attempts on this
+                                            # pane's review card (testrunner.py),
+                                            # newest first; logs live beside meta.
+                                            "tests",
                                             # {sock, dir, pid}: the keeper that holds
                                             # this pane's agent across a hub restart
                                             # (keeper.py). None = the hub forked it.
@@ -1256,6 +1264,7 @@ class Pane(_core.PaneBase):
     review_at_end = False
     reviewed_digest = None
     challenges = ()
+    tests = ()
     challenge_of = None
     review_tree = None
     review_sandboxed = False
@@ -1384,6 +1393,13 @@ class Pane(_core.PaneBase):
                          error="the hub restarted while the reviewer worked; its pane "
                                "may still hold the answer")
             p.challenges.append(c)
+        p.tests = []
+        for t in (meta.get("tests") or [])[:MAX_TEST_ATTEMPTS]:
+            if not isinstance(t, dict):
+                continue
+            if t.get("state") in _trn.ACTIVE:   # D9: its run died with the old hub
+                t = dict(t, state="error", error="the hub restarted during this run")
+            p.tests.append(t)
         # No process of its own yet. The keeper record stays: restore() tries
         # to pick its agent back up before anything is reaped.
         p.pid = p.pgid = p.pid_start = None
@@ -2827,7 +2843,32 @@ class Pane(_core.PaneBase):
                 "published": e.get("published"), "lastCommit": e.get("last_commit"),
                 "reviewAtEnd": bool(self.review_at_end),
                 "reviewedDigest": self.reviewed_digest,
-                "challenges": self.challenge_view()}
+                "challenges": self.challenge_view(),
+                "tests": self.test_view(e)}
+
+    def test_view(self, entry=None):
+        """The review card's test badge: whether a command is configured and
+        the sandbox can run it, and each attempt, marked stale once the
+        command or the sandbox profile it ran under is no longer current.
+        (A different tree is the browser's to see: it knows the one on screen.)"""
+        e = entry if entry is not None else (self.mgr.worktree_entry(self) or {})
+        out = {"configured": False, "configError": None, "argv": None, "timeout": None,
+               "available": None, "why": "", "cmd": None,
+               "configPath": str(_trn.config_path()), "repo": e.get("repo_top")}
+        try:
+            cmd = _trn.command_for(e["repo_top"]) if e.get("repo_top") else None
+        except _trn.ConfigError as err:
+            cmd, out["configError"] = None, str(err)[:300]
+        if cmd:
+            out.update(configured=True, argv=cmd["argv"], timeout=cmd["timeout"],
+                       cmd=_trn.command_digest(cmd))
+        avail = _sbx_mod.test_available(cached_only=True)
+        if avail is not None:
+            out["available"], out["why"] = bool(avail[0]), avail[1]
+        now = (out["cmd"], _sbx_mod.TEST_PROFILE_VERSION)
+        out["attempts"] = [dict(t, stale=(t.get("cmd"), t.get("profile")) != now)
+                           for t in list(self.tests or ())]
+        return out
 
     def challenge_view(self):
         """The challenges, newest first, each marked stale once the branch has
@@ -4298,6 +4339,103 @@ class Manager(_core.ManagerBase):
             return r
         return self._worktree_action(pane_id, go, drain_after=True)
 
+    # ── the test badge (docs/test-runner-plan.md) ───────────────────────────
+
+    def test_runner(self):
+        r = self.__dict__.get("_test_runner")
+        if r is None:
+            r = self.__dict__.setdefault("_test_runner", _trn.Runner())
+        return r
+
+    def worktree_test(self, pane_id, tree):
+        """Queue the operator's test command on `tree`, which must be the
+        tree the newest review snapshot froze. -> the attempt record.
+        Information only: no action on the branch reads the result."""
+        p = self.get(pane_id)
+        e = self.worktree_entry(p)
+        if not e:
+            raise ValueError("this pane is not on its own branch")
+        try:
+            cmd = _trn.command_for(e["repo_top"])
+        except _trn.ConfigError as err:
+            raise _wt.Refused("config", str(err)) from None
+        if cmd is None:
+            raise _wt.Refused("unconfigured",
+                              f"no test command is configured for {e['repo_top']}; add one "
+                              f"to {_trn.config_path()}")
+        avail = _sbx_mod.test_available(cached_only=True)
+        if avail is not None and not avail[0]:
+            raise _wt.Refused("unavailable", avail[1])
+        if _wt.review_tree(e) != tree:
+            raise _wt.Refused("changed", "the tree on screen is not the newest snapshot of "
+                                         "this branch; refresh the review and run again")
+        key = _trn.result_key(e["repo_top"], tree, cmd)
+        lock = self.__dict__.setdefault("_test_lock", threading.Lock())
+        with lock:
+            n = 1 + sum(1 for t in p.tests or () if t.get("key") == key)
+            rec = {"id": uuid.uuid4().hex[:10], "key": key, "tree": tree,
+                   "cmd": _trn.command_digest(cmd), "profile": _sbx_mod.TEST_PROFILE_VERSION,
+                   "argv": cmd["argv"], "timeout": cmd["timeout"], "state": "queued",
+                   "n": n, "at": _core._now(), "exit": None, "seconds": None,
+                   "error": None, "logBytes": 0, "truncated": False}
+            job = {"id": rec["id"], "key": key, "pane": p.id, "cmd": cmd,
+                   "subdir": e.get("subdir"),
+                   "export": lambda dest, cap, e=e, tree=tree: _wt.export_tree(e, tree, dest, cap),
+                   "update": lambda _p=p, _id=rec["id"], **f: self._test_done(_p, _id, f)}
+            try:
+                self.test_runner().submit(job)
+            except _trn.Busy as err:
+                raise _wt.Refused(err.reason, err.detail) from None
+            kept = ([rec] + list(p.tests or ()))[:MAX_TEST_ATTEMPTS]
+            gone = [t for t in p.tests or () if t not in kept]
+            p.tests = kept
+        for t in gone:
+            with contextlib.suppress(OSError):
+                self._test_log_path(p, t["id"]).unlink()
+        p.save_meta()
+        p.emit("worktree", {"test": {"id": rec["id"], "state": "queued"}}, activity=False)
+        return dict(rec)
+
+    @staticmethod
+    def _test_log_path(p, tid):
+        if not re.fullmatch(r"[0-9a-f]{10}", str(tid)):
+            raise ValueError("no such test run")
+        return p.dir / "tests" / f"{tid}.log"
+
+    def _test_done(self, p, tid, fields):
+        """A state change or the final result from the runner's thread."""
+        log = fields.pop("log", None)
+        if log is not None:
+            path = self._test_log_path(p, tid)
+            path.parent.mkdir(mode=0o700, exist_ok=True)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(log)
+        fields = {k: v for k, v in fields.items()
+                  if k in ("state", "exit", "seconds", "error", "logBytes", "truncated")}
+        if fields.get("state") not in _trn.ACTIVE and "state" in fields:
+            fields["ended"] = _core._now()
+        with self.__dict__.setdefault("_test_lock", threading.Lock()):
+            rec = next((t for t in p.tests or () if t.get("id") == tid), None)
+            if rec is None:
+                return
+            rec.update(fields)
+            state = rec["state"]
+        p.save_meta()
+        p.emit("worktree", {"test": {"id": tid, "state": state}}, activity=False)
+
+    def worktree_test_log(self, pane_id, tid):
+        """One attempt's kept output, as text. Untrusted: the page shows it
+        as plain text only."""
+        p = self.get(pane_id)
+        if not any(t.get("id") == tid for t in p.tests or ()):
+            raise ValueError("no such test run")
+        try:
+            data = self._test_log_path(p, tid).read_bytes()
+        except FileNotFoundError:
+            data = b""
+        return data[:_trn.LOG_HEAD + _trn.LOG_TAIL + 256].decode("utf-8", "replace")
+
     # ── the blind challenge (10x UX Part C) ─────────────────────────────────
     CHALLENGE_TIMEOUT_S = 900          # C7: then `timed_out`, the reviewer left open
     CHALLENGE_POLL_S = 0.25
@@ -4429,35 +4567,16 @@ class Manager(_core.ManagerBase):
         dir and return it. Streams `git archive`; members that would land
         outside it (absolute or escaping links) are skipped; over
         MAX_EXPORT_BYTES is refused."""
-        import tarfile
         dest = p.dir / "challenges" / cid / "tree"
         dest.mkdir(parents=True, exist_ok=False)
-        total = 0
-
-        def keep(member, path):
-            nonlocal total
-            try:
-                m = tarfile.data_filter(member, path)
-            except tarfile.FilterError:
-                return None                      # a link out of the tree: left out
-            total += m.size or 0
-            if total > self.MAX_EXPORT_BYTES:
-                raise _wt.Refused("size", "this branch's tree is too big to hand a "
-                                          "reviewer a copy")
-            return m
-        proc = subprocess.Popen(["git", "--git-dir", str(e["common_dir"]), "archive",
-                                 "--format=tar", tree], stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
         try:
-            with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
-                tf.extractall(dest, filter=keep)
-        finally:
-            proc.stdout.close()
-            err = proc.stderr.read().decode("utf-8", "replace")
-            proc.stderr.close()
-            rc = proc.wait()
-        if rc != 0:
-            raise acp.AgentError(f"could not export the frozen tree: {err.strip()[:200]}")
+            _wt.export_tree(e, tree, dest, self.MAX_EXPORT_BYTES)
+        except _wt.Refused:
+            raise _wt.Refused("size", "this branch's tree is too big to hand a "
+                                      "reviewer a copy") from None
+        except _wt.GitError as err:
+            raise acp.AgentError("could not export the frozen tree: "
+                                 f"{err.err.strip()[:200]}") from None
         for root, dirs, files in os.walk(dest):  # read-only, the layer under the sandbox
             for f in files:
                 fp = os.path.join(root, f)
