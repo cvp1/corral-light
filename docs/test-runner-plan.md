@@ -265,6 +265,22 @@ with crypto, and `go version` all start in the profile.
   writes `off` to `Library/Application Support/go/telemetry/mode` under
   scratch `HOME` when it prepares a run.
 
+**F8, macOS — PASS (2026-12-10).** `f8_scratch_cap.py`; `--bare` is its
+control (a plain scratch dir takes 128 MB against a 64 MB cap). macOS has
+no per-directory quota without root, so scratch is a per-run **sparse APFS
+disk image** of fixed size, attached without root (`hdiutil attach
+-nobrowse -owners on`) at a mountpoint inside the run dir, used under the
+test profile, then detached and its image moved to the Trash.
+
+- A 64 MB image: the test hit ENOSPC after 61 MB; the host lost only what
+  was written. Setup 1.3 s, teardown 0.1 s.
+- A 4 GB sparse image: create 1.1 s, attach 0.3 s, 13 MB on disk empty.
+- The image grows as it fills and the host pays up to the cap, so the hub
+  checks free space is at least the cap plus a margin before Run, and
+  otherwise shows "no space" instead of starting.
+
 **F3** (`./run` refused) is a check on hub config code that does not exist
-yet; it ships as a unit test with that code. **F4, F6, F7, F8:** not yet run.
+yet; it ships as a unit test with that code. **F4, F6, F7:** not yet run. F6 (a 1 GiB log) and F7 (a symlink out of
+the tree) test the hub's reader and export code, so they ship with it; F4
+(this repo's suite and an npm project inside the profile) is next.
 
