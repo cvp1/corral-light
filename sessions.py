@@ -460,6 +460,7 @@ AGENTS = {
         # CORRAL_OLLAMA_URL, so the prompt never leaves the machine.
         "label": "Local agent (Codex on the local model)",
         "argv": [sys.executable, str(ROOT / "codex_launcher.py"), "--local"],
+        "requires": (str(ROOT / "codex_launcher.py"),),
         "posture_via_config_dir": False,
         "tools": True,
         "needs": ("needs an OpenAI-compatible local server (LM Studio) — "
