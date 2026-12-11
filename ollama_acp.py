@@ -1,7 +1,13 @@
 #!/usr/bin/python3
-"""ollama_acp — a chat-only ACP agent over a local Ollama, speaking JSON-RPC
-2.0 on stdio. Exposes no tools, so it never requests permission; any future
-tool must add a fail-closed permission gate first.
+"""ollama_acp — a chat-only ACP agent over a local model server, speaking
+JSON-RPC 2.0 on stdio. Exposes no tools, so it never requests permission; any
+future tool must add a fail-closed permission gate first.
+
+Two wire dialects, chosen by CORRAL_OLLAMA_API:
+  ollama  (default) — Ollama's native /api/tags + /api/chat (NDJSON stream)
+  openai            — the OpenAI-compatible /v1/models + /v1/chat/completions
+                      (SSE stream) that LM Studio, llama.cpp's server, vLLM
+                      and others serve. Still local: the URL is the only target.
 """
 import json
 import os
@@ -13,6 +19,10 @@ import urllib.request
 import uuid
 
 URL = os.environ.get("CORRAL_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+API = (os.environ.get("CORRAL_OLLAMA_API") or "ollama").strip().lower()
+if API not in ("ollama", "openai"):
+    API = "ollama"
+SERVER_NAME = "Ollama" if API == "ollama" else "the local model server"
 CONNECT_TIMEOUT = 5
 MAX_MODELS = 40
 MAX_TURNS = 40                # per session, oldest dropped first
@@ -27,27 +37,81 @@ def _get(path, timeout=CONNECT_TIMEOUT):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
+def _is_chat_model(name):
+    # OpenAI-style servers list embedding models alongside chat models.
+    return "embed" not in name.lower()
+
+
+def _fetch_models(timeout=CONNECT_TIMEOUT):
+    """Chat model names from the server. Raises on transport/parse failure."""
+    if API == "openai":
+        data = _get("/v1/models", timeout=timeout)
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            raise ValueError("not an OpenAI model list")
+        names = [m.get("id") for m in data["data"]
+                 if isinstance(m, dict) and m.get("id")]
+        return [n for n in names if _is_chat_model(n)]
+    tags = _get("/api/tags", timeout=timeout).get("models") or []
+    return [m.get("name") for m in tags if m.get("name")]
+
+
 def list_models():
-    """Model names the local Ollama actually has pulled. [] on any failure."""
+    """Model names the local server actually has. [] on any failure."""
     try:
-        tags = _get("/api/tags").get("models") or []
-    except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+        names = _fetch_models()
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError, AttributeError):
         return []
-    names = [m.get("name") for m in tags if m.get("name")]
     return sorted(names)[:MAX_MODELS]
 
 
 def unavailable_reason(timeout=CONNECT_TIMEOUT):
     """None if this lane can serve, else the sentence to show in the picker."""
     try:
-        tags = _get("/api/tags", timeout=timeout).get("models") or []
+        names = _fetch_models(timeout=timeout)
     except (urllib.error.URLError, OSError, TimeoutError):
-        return f"Ollama is not answering at {URL} — start it, or set CORRAL_OLLAMA_URL"
-    except ValueError:
-        return f"{URL} answered, but not with an Ollama model list"
-    if not tags:
+        return (f"{SERVER_NAME} is not answering at {URL} — start it, "
+                "or set CORRAL_OLLAMA_URL")
+    except (ValueError, AttributeError):
+        kind = "an Ollama" if API == "ollama" else "an OpenAI-compatible"
+        return f"{URL} answered, but not with {kind} model list"
+    if not names:
+        if API == "openai":
+            return f"{SERVER_NAME} at {URL} lists no chat models — download or load one"
         return "Ollama is running but has no models pulled — `ollama pull <model>`"
     return None
+
+
+def parse_stream_line(line):
+    """One raw stream line → (text_piece, done). Raises RuntimeError on a
+    server-reported error. Unparseable or empty lines → ("", False)."""
+    line = line.strip()
+    if API == "openai":
+        if not line.startswith("data:"):
+            return "", False
+        line = line[5:].strip()
+        if line == "[DONE]":
+            return "", True
+    if not line:
+        return "", False
+    try:
+        chunk = json.loads(line)
+    except ValueError:
+        return "", False
+    if not isinstance(chunk, dict):
+        return "", False
+    if chunk.get("error"):
+        raise RuntimeError(str(chunk["error"])[:300])
+    if API == "openai":
+        choices = chunk.get("choices") or []
+        if not choices:
+            return "", False
+        c0 = choices[0] or {}
+        # Only the answer: reasoning models' thinking arrives separately
+        # (delta.reasoning / reasoning_content) and is not part of the reply.
+        piece = (c0.get("delta") or {}).get("content") or ""
+        return piece, bool(c0.get("finish_reason"))
+    piece = (chunk.get("message") or {}).get("content") or ""
+    return piece, bool(chunk.get("done"))
 
 
 # Sent on every session/load: model context does not survive a restart.
@@ -98,7 +162,9 @@ class Server:
                     },
                     "agentInfo": {"name": "ollama-acp",
                                   "version": "1",
-                                  "description": "local Ollama, chat only — no "
+                                  "description": ("local Ollama" if API == "ollama"
+                                                  else "local OpenAI-compatible server")
+                                                 + ", chat only — no "
                                                  "tools, so no permission requests",
                                   "dataClass": DATA_CLASS_NOTE},
                 })
@@ -160,7 +226,7 @@ class Server:
             return self._error(rid, -32602, f"{cid!r} is not settable on this lane")
         if value not in list_models():
             return self._error(rid, -32602,
-                               f"{value!r} is not pulled on this Ollama")
+                               f"{value!r} is not available on {SERVER_NAME}")
         self.model = value
         s = self.sessions.get(params.get("sessionId"))
         if s:
@@ -195,7 +261,8 @@ class Server:
         self._trim(s["history"])
         body = json.dumps({"model": s["model"] or self.model,
                            "messages": s["history"], "stream": True}).encode()
-        req = urllib.request.Request(f"{URL}/api/chat", data=body,
+        path = "/v1/chat/completions" if API == "openai" else "/api/chat"
+        req = urllib.request.Request(f"{URL}{path}", data=body,
                                      headers={"Content-Type": "application/json"})
         acc = []
         try:
@@ -205,26 +272,18 @@ class Server:
                 for line in r:
                     if sid in self._cancel:
                         break
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        chunk = json.loads(line)
-                    except ValueError:
-                        continue
-                    if chunk.get("error"):
-                        raise RuntimeError(str(chunk["error"])[:300])
-                    piece = (chunk.get("message") or {}).get("content") or ""
+                    piece, done = parse_stream_line(
+                        line.decode("utf-8", "replace"))
                     if piece:
                         acc.append(piece)
                         self._update(sid, {"sessionUpdate": "agent_message_chunk",
                                            "content": {"type": "text", "text": piece}})
-                    if chunk.get("done"):
+                    if done:
                         break
         except (urllib.error.URLError, OSError, RuntimeError, TimeoutError) as e:
             # Drop the user turn; a half-answer must not enter history as complete.
             s["history"].pop()
-            return self._error(rid, -32000, f"ollama: {e}"[:300])
+            return self._error(rid, -32000, f"{API}: {e}"[:300])
         cancelled = sid in self._cancel
         self._cancel.discard(sid)
         if acc and not cancelled:

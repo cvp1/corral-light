@@ -486,6 +486,116 @@ class OllamaAdapter(unittest.TestCase):
         self.assertGreaterEqual(len(h), 1, "trimming must never empty history")
 
 
+
+class OllamaAdapterOpenAIDialect(unittest.TestCase):
+    """CORRAL_OLLAMA_API=openai: the same lane over an OpenAI-compatible
+    server (LM Studio, llama.cpp server), against a real local HTTP fake."""
+
+    def setUp(self):
+        import http.server
+        import threading
+        test = self
+        self.models = [{"id": "gpt-oss-20b"}, {"id": "text-embedding-nomic"}]
+        self.stream = [
+            {"choices": [{"delta": {"reasoning": "thinking..."}}]},
+            {"choices": [{"delta": {"content": "Hel"}}]},
+            {"choices": [{"delta": {"content": "lo"}, "finish_reason": None}]},
+            {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+        ]
+        self.bodies = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+
+            def do_GET(self):
+                if self.path != "/v1/models":
+                    self.send_response(404); self.end_headers(); return
+                b = json.dumps({"object": "list", "data": test.models}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers(); self.wfile.write(b)
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                test.bodies.append((self.path, json.loads(self.rfile.read(n))))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for c in test.stream:
+                    self.wfile.write(b"data: " + json.dumps(c).encode() + b"\n\n")
+                self.wfile.write(b"data: [DONE]\n\n")
+
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self._saved = (ollama_acp.URL, ollama_acp.API, ollama_acp.SERVER_NAME)
+        ollama_acp.URL = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        ollama_acp.API = "openai"
+        ollama_acp.SERVER_NAME = "the local model server"
+        self.sent = []
+        self.srv = ollama_acp.Server(out=OllamaAdapter._Out(self.sent))
+
+    def tearDown(self):
+        self.httpd.shutdown(); self.httpd.server_close()
+        ollama_acp.URL, ollama_acp.API, ollama_acp.SERVER_NAME = self._saved
+
+    def _wait_reply(self, rid):
+        import time
+        for _ in range(250):
+            r = [m for m in self.sent if m.get("id") == rid]
+            if r:
+                return r[0]
+            time.sleep(0.02)
+        self.fail(f"no reply for id {rid}")
+
+    def test_lists_chat_models_only(self):
+        self.assertEqual(ollama_acp.list_models(), ["gpt-oss-20b"])
+        self.assertIsNone(ollama_acp.unavailable_reason())
+
+    def test_only_embedding_models_is_unavailable(self):
+        self.models = [{"id": "text-embedding-nomic"}]
+        self.assertIn("no chat models", ollama_acp.unavailable_reason())
+
+    def test_prompt_streams_answer_not_reasoning(self):
+        self.srv.handle({"jsonrpc": "2.0", "id": 1, "method": "session/new",
+                         "params": {}})
+        sid = self._wait_reply(1)["result"]["sessionId"]
+        self.srv.handle({"jsonrpc": "2.0", "id": 2, "method": "session/prompt",
+                         "params": {"sessionId": sid,
+                                    "prompt": [{"type": "text", "text": "hi"}]}})
+        self.assertEqual(self._wait_reply(2)["result"]["stopReason"], "end_turn")
+        text = "".join(m["params"]["update"]["content"]["text"] for m in self.sent
+                       if m.get("method") == "session/update")
+        self.assertEqual(text, "Hello")
+        path, body = self.bodies[-1]
+        self.assertEqual(path, "/v1/chat/completions")
+        self.assertEqual(body["model"], "gpt-oss-20b")
+        self.assertTrue(body["stream"])
+        hist = self.srv.sessions[sid]["history"]
+        self.assertEqual(hist[-1], {"role": "assistant", "content": "Hello"})
+
+    def test_server_error_drops_the_turn(self):
+        self.stream = [{"error": {"message": "model unloaded"}}]
+        self.srv.handle({"jsonrpc": "2.0", "id": 1, "method": "session/new",
+                         "params": {}})
+        sid = self._wait_reply(1)["result"]["sessionId"]
+        self.srv.handle({"jsonrpc": "2.0", "id": 2, "method": "session/prompt",
+                         "params": {"sessionId": sid,
+                                    "prompt": [{"type": "text", "text": "hi"}]}})
+        r = self._wait_reply(2)
+        self.assertIn("model unloaded", r["error"]["message"])
+        self.assertEqual(self.srv.sessions[sid]["history"], [])
+
+    def test_unreachable_server_names_the_url(self):
+        ollama_acp.URL = "http://127.0.0.1:9"
+        self.assertIn("127.0.0.1:9", ollama_acp.unavailable_reason(timeout=1))
+
+    def test_parse_stream_line_ignores_noise(self):
+        self.assertEqual(ollama_acp.parse_stream_line(": keepalive"), ("", False))
+        self.assertEqual(ollama_acp.parse_stream_line("data: [DONE]"), ("", True))
+        self.assertEqual(ollama_acp.parse_stream_line("data: {bad"), ("", False))
+
+
 class IntentionalPauseLifecycle(unittest.TestCase):
     """A deliberate pause must survive the child process teardown window."""
 

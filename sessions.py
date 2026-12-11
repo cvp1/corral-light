@@ -503,7 +503,9 @@ AGENTS = {
     },
     "ollama": {
         # Local Ollama over ACP: chat only, no tools, no permission rail.
-        "label": "Local (Ollama) — chat only",
+        "label": ("Local (OpenAI-compatible) — chat only"
+                  if os.environ.get("CORRAL_OLLAMA_API", "").strip().lower() == "openai"
+                  else "Local (Ollama) — chat only"),
         "argv": ["/usr/bin/env", "python3", str(OLLAMA_ACP)],
         "requires": (str(OLLAMA_ACP),),
         "posture_via_config_dir": False,
