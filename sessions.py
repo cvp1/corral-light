@@ -503,7 +503,9 @@ AGENTS = {
     },
     "ollama": {
         # Local Ollama over ACP: chat only, no tools, no permission rail.
-        "label": "Local (Ollama) — chat only",
+        "label": ("Local (OpenAI-compatible) — chat only"
+                  if os.environ.get("CORRAL_OLLAMA_API", "").strip().lower() == "openai"
+                  else "Local (Ollama) — chat only"),
         "argv": ["/usr/bin/env", "python3", str(OLLAMA_ACP)],
         "requires": (str(OLLAMA_ACP),),
         "posture_via_config_dir": False,
@@ -511,8 +513,12 @@ AGENTS = {
         "tools": False,
         # No mcpServers support: can receive peer messages but not send them.
         "mcp": False,
-        "needs": "answers from the local Ollama — no key, works offline; "
-                 "chat only, no tools and no permission rail",
+        "needs": ("answers from the local "
+                  + ("OpenAI-compatible server"
+                     if os.environ.get("CORRAL_OLLAMA_API", "").strip().lower() == "openai"
+                     else "Ollama")
+                  + " — no key, works offline; "
+                  "chat only, no tools and no permission rail"),
         "catalog_probe": lambda: _probe_ollama(),
     },
 }

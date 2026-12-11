@@ -983,6 +983,7 @@ Diagnostic output includes command names, configuration details, environment var
 | `CORRAL_LIGHT_PORT` | `8098` | Web interface port. |
 | `CORRAL_LIGHT_STATE` | `~/.local/share/corral-light` | Saved conversations, history, and session security data. |
 | `CORRAL_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama server address. |
+| `CORRAL_OLLAMA_API` | `ollama` | Local lane dialect: `ollama` (native API) or `openai` (OpenAI-compatible `/v1` API, e.g. LM Studio at `http://127.0.0.1:1234`). |
 | `CORRAL_CLAUDE_ADAPTER` | `spike/node_modules/.bin/claude-agent-acp` | Claude adapter location. |
 | `CORRAL_CONTENT_CONFIG` | `~/.config/corral-light/content.json` | Directories searched by `⌘K`. |
 | `CORRAL_NODE_BIN` | An available Node.js installation | Optional Node.js path override. |
