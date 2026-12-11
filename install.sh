@@ -15,7 +15,7 @@
 # What it pins (so two machines installed a month apart get the same thing):
 #   Corral Light     git ref  $CORRAL_LIGHT_REF  (default: master; set a commit for an exact repeat —
 #                    the commit actually installed is written to the receipt)
-#   AI-OS Seed       git tag  $AIOS_SEED_REF     (default: v0.4.15-alpha)
+#   AI-OS Seed       git tag  $AIOS_SEED_REF     (default: v0.4.14-alpha)
 #   Node.js          v24.21.0 LTS, SHA-256 checked, private copy (never touches a system Node)
 #   Claude + ChatGPT adapters   spike/package-lock.json in the Corral Light checkout (npm ci)
 #   Grok CLI         @xai-official/grok 1.0.46 from npm, into a private prefix
@@ -42,13 +42,16 @@
 
 set -Eeuo pipefail
 
-INSTALLER_VERSION="1.1.4"
+INSTALLER_VERSION="1.2.0"
 
 # ── pins ────────────────────────────────────────────────────────────────────
 CORRAL_LIGHT_REPO="${CORRAL_LIGHT_REPO:-https://github.com/cvp1/corral-light}"
 CORRAL_LIGHT_REF="${CORRAL_LIGHT_REF:-master}"
 AIOS_SEED_REPO="${AIOS_SEED_REPO:-https://github.com/cvp1/ai-os-seed}"
-AIOS_SEED_REF="${AIOS_SEED_REF:-v0.4.15-alpha}"
+# v0.4.14-alpha ships _lib/secrets.py importing fleet_host without fleet_host.py:
+# every fresh install failed _lib/selftest.py (found 2026-12-11). Back to 0.4.14
+# until a seed release ships the module.
+AIOS_SEED_REF="${AIOS_SEED_REF:-v0.4.14-alpha}"
 NODE_VERSION="v24.21.0"
 NODE_SHA256_X64="fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6"
 NODE_SHA256_ARM64="6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2"
@@ -98,7 +101,7 @@ changes anything, so a second run repairs or updates and never duplicates.
 What it pins (so two machines installed a month apart get the same thing):
   Corral Light     git ref  $CORRAL_LIGHT_REF  (default: master; set a commit for an exact repeat —
                    the commit actually installed is written to the receipt)
-  AI-OS Seed       git tag  $AIOS_SEED_REF     (default: v0.4.15-alpha)
+  AI-OS Seed       git tag  $AIOS_SEED_REF     (default: v0.4.14-alpha)
   Node.js          v24.21.0 LTS, SHA-256 checked, private copy (never touches a system Node)
   Claude + ChatGPT adapters   spike/package-lock.json in the Corral Light checkout (npm ci)
   Grok CLI         @xai-official/grok 1.0.46 from npm, into a private prefix
@@ -329,12 +332,25 @@ main() {
     die "glibc $glibc is too old; 2.28 or newer is needed (Ubuntu 20.04+, Debian 10+, Fedora 29+)."
   fi
   ok "glibc ${glibc:-present}"
+  # Windows Subsystem for Linux: the browser is on the Windows side.
+  WSL=0
+  if grep -i microsoft /proc/sys/kernel/osrelease >/dev/null 2>&1; then WSL=1; ok "Windows (WSL): the wall opens in your Windows browser"; fi
   if [ "$NO_SERVICE" = 0 ] && ! systemctl --user show-environment >/dev/null 2>&1; then
-    warn "no systemd user session here (a container, or no login session) — the hub will run for this session only"
+    if [ "$WSL" = 1 ]; then
+      warn "systemd is off in this WSL distro — the hub will run for this session only (install-windows.ps1 turns it on; or add [boot] systemd=true to /etc/wsl.conf, then wsl --shutdown)"
+    else
+      warn "no systemd user session here (a container, or no login session) — the hub will run for this session only"
+    fi
     NO_SERVICE=1
   fi
   HEADLESS=0; [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && HEADLESS=1
-  if [ "$HEADLESS" = 0 ]; then ok "a desktop is available (the browser can open)"; else warn "no desktop display — sign-ins use device codes and the browser address is printed for you"; fi
+  if [ "$WSL" = 1 ]; then
+    # WSLg may set DISPLAY, but no Linux browser is wanted here: the wall goes
+    # to Windows (launch.py), and sign-ins use device codes, which work whether
+    # or not a localhost callback can cross from Windows into the VM.
+    HEADLESS=1
+    ok "sign-ins use device codes: open the link shown, in your Windows browser"
+  elif [ "$HEADLESS" = 0 ]; then ok "a desktop is available (the browser can open)"; else warn "no desktop display — sign-ins use device codes and the browser address is printed for you"; fi
 
   # ── the two questions: before sudo, before any download ───────────────
   if [ -z "$LANES" ]; then

@@ -100,6 +100,81 @@ class HubUrl(unittest.TestCase):
             self.assertEqual(launch.opener(platform="linux", env={"DISPLAY": ":0"}), ["/usr/bin/xdg-open"])
 
 
+class WindowsUnderWsl(unittest.TestCase):
+    """Under WSL the browser lives on the Windows side: xdg-open there opens
+    nothing (or a Linux browser nobody installed), so the opener must hand the
+    URL to Windows instead."""
+
+    def _which(self, present):
+        return lambda n: present.get(n)
+
+    def test_kernel_release_decides_wsl(self):
+        for text, want in (("5.15.167.4-microsoft-standard-WSL2\n", True),
+                           ("4.4.0-19041-Microsoft\n", True),
+                           ("6.8.0-45-generic\n", False)):
+            with mock.patch("builtins.open", mock.mock_open(read_data=text)):
+                self.assertIs(launch.is_wsl(), want, text)
+        with mock.patch("builtins.open", side_effect=OSError("no /proc")):
+            self.assertFalse(launch.is_wsl())
+
+    def test_wslview_preferred_even_without_a_display(self):
+        w = self._which({"wslview": "/usr/bin/wslview", "rundll32.exe": "/mnt/c/W/rundll32.exe",
+                         "xdg-open": "/usr/bin/xdg-open"})
+        with mock.patch.object(launch.shutil, "which", side_effect=w):
+            self.assertEqual(launch.opener(platform="linux", env={"DISPLAY": ":0"}, wsl=True),
+                             ["/usr/bin/wslview"])
+
+    def test_rundll32_when_no_wslview(self):
+        w = self._which({"rundll32.exe": "/mnt/c/WINDOWS/system32/rundll32.exe"})
+        with mock.patch.object(launch.shutil, "which", side_effect=w):
+            self.assertEqual(launch.opener(platform="linux", env={}, wsl=True),
+                             ["/mnt/c/WINDOWS/system32/rundll32.exe", "url.dll,FileProtocolHandler"])
+
+    def test_rundll32_found_at_its_fixed_path_when_windows_path_is_not_appended(self):
+        with mock.patch.object(launch.shutil, "which", return_value=None), \
+             mock.patch.object(launch.os.path, "isfile", side_effect=lambda p: p == launch.WIN_RUNDLL32):
+            self.assertEqual(launch.opener(platform="linux", env={}, wsl=True),
+                             [launch.WIN_RUNDLL32, "url.dll,FileProtocolHandler"])
+
+    def test_wsl_without_interop_falls_back_to_the_linux_rules(self):
+        # Negative control: nothing Windows-side reachable → same as plain Linux.
+        with mock.patch.object(launch.shutil, "which", return_value=None), \
+             mock.patch.object(launch.os.path, "isfile", return_value=False):
+            self.assertIsNone(launch.opener(platform="linux", env={}, wsl=True))
+
+    def test_plain_linux_never_reaches_for_windows(self):
+        w = self._which({"wslview": "/usr/bin/wslview", "rundll32.exe": "/x/rundll32.exe"})
+        with mock.patch.object(launch.shutil, "which", side_effect=w):
+            self.assertIsNone(launch.opener(platform="linux", env={}, wsl=False))
+
+    def test_success_under_wsl_still_prints_the_paired_url(self):
+        # The hand-off to Windows cannot be observed from here, so the URL is
+        # always printed as the fallback.
+        fake = mock.Mock(); fake.wait.return_value = 0
+        with mock.patch.object(launch, "hub_alive", return_value=True), \
+             mock.patch.object(launch, "paired_url", return_value="http://127.0.0.1:8098/#pair=ABC-DEF"), \
+             mock.patch.object(launch, "opener", return_value=["/usr/bin/wslview"]), \
+             mock.patch.object(launch, "is_wsl", return_value=True), \
+             mock.patch.object(launch.subprocess, "Popen", return_value=fake):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = launch.main([])
+        self.assertEqual(rc, 0)
+        self.assertIn("#pair=ABC-DEF", out.getvalue())
+
+    def test_success_elsewhere_keeps_the_code_off_the_terminal(self):
+        fake = mock.Mock(); fake.wait.return_value = 0
+        with mock.patch.object(launch, "hub_alive", return_value=True), \
+             mock.patch.object(launch, "paired_url", return_value="http://127.0.0.1:8098/#pair=ABC-DEF"), \
+             mock.patch.object(launch, "opener", return_value=["/usr/bin/xdg-open"]), \
+             mock.patch.object(launch, "is_wsl", return_value=False), \
+             mock.patch.object(launch.subprocess, "Popen", return_value=fake):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                launch.main([])
+        self.assertNotIn("#pair=", out.getvalue())
+
+
 class BrowserSide(unittest.TestCase):
     """The static page must consume ?pair= once and only accept a code shape."""
 

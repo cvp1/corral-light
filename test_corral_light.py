@@ -4186,6 +4186,8 @@ from test_keeper import *                        # noqa: F401,F403,E402
 from test_panel import *                         # noqa: F401,F403,E402
 # 2026-11-21: install.sh's offline tests were never in CI (Linux bash).
 from test_install_sh import Static as InstallShStatic, Behaviour as InstallShBehaviour  # noqa: F401,E402
+# 2026-12-11: the Windows (WSL2) bootstrap: its 5.1 traps and wsl.conf edits.
+from test_install_windows import Static as InstallWindowsStatic, WslConfEdits as InstallWindowsWslConf  # noqa: F401,E402
 # 2026-11-21: the Gemini lane's model pin, and vendor error frames are failed
 # turns, never answers (consult ok, panel arms, synthesis).
 from test_lane_pin import (TheResolverPicksTheIntendedTier,  # noqa: F401,E402
@@ -4298,7 +4300,7 @@ from test_lanes import (AFailingProbe, APassingProbe, TheLiveHub,  # noqa: F401,
                         AlreadyCurrent, Grok as LanesGrok,
                         Antigravity as LanesAntigravity, TheCheck as LanesCheck,
                         TheCliVerb as LanesCliVerb, TheProbeReadsTheFullState)
-from test_launch import PairedUrl, HubUrl, BrowserSide     # noqa: F401,E402
+from test_launch import PairedUrl, HubUrl, BrowserSide, WindowsUnderWsl  # noqa: F401,E402
 from test_perf_paths import (HubContracts, AvailabilityWorker,  # noqa: F401,E402
                              EmitPerf, CookieKey, ConsultPaths)
 from test_stop import TheStopVerb                          # noqa: F401,E402

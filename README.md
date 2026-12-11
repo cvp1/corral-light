@@ -229,6 +229,42 @@ If you ran Corral Light from a clone with `install-service` before, unload
 that agent first, or the two will fight over the port:
 `launchctl bootout gui/$(id -u)/com.cvp1.corral-light`.
 
+## Install on Windows (WSL2)
+
+In a normal PowerShell window (not "Run as administrator"):
+
+```
+irm https://raw.githubusercontent.com/cvp1/corral-light/master/install-windows.ps1 | iex
+```
+
+Corral Light is a Linux program; on Windows it runs inside WSL2, Microsoft's
+built-in Linux. The script sets that up and then runs the Linux installer
+above, unchanged:
+
+1. **WSL2.** Installed if missing. Windows asks for permission once and then
+   needs a restart; run the same line again afterwards.
+2. **Ubuntu.** Installed if missing. You pick a Linux user name and password
+   (the password is for `sudo` inside Linux).
+3. **systemd** is switched on in Ubuntu, so the hub runs as a service.
+4. **Keep-alive.** WSL stops a Linux distro a few seconds after the last
+   Windows program using it exits. A hidden entry in your Startup folder
+   holds it open while you are signed in to Windows.
+5. **The Linux installer**: its two questions, the sign-ins, and the wall
+   opening in your Windows browser. Sign-ins use device codes: open the link
+   it shows and type the code.
+6. **A check** that Windows reaches the hub at `http://127.0.0.1:8098/`, and a
+   **Corral Light** entry in the Start menu that opens the wall, already
+   paired.
+
+Options go through a script block:
+`& ([scriptblock]::Create((irm <url>))) -Lanes claude,codex -Distro Ubuntu`.
+Add `-Uninstall` to remove Corral Light and the Windows entries. WSL and
+Ubuntu stay, because they may hold other work.
+
+Agents work on files inside Linux (`\\wsl$\Ubuntu\home\<you>` in Explorer).
+A repository under `C:\` works too, as `/mnt/c/...`, but git is much slower
+there.
+
 ---
 
 ## Your first twenty minutes
@@ -340,8 +376,8 @@ credential. Corral Light never sees a password or a token.
 
 ## Honest limits
 
-- **Two install paths.** The one-line installer is for Linux; macOS installs
-  with Homebrew, or by hand (below). Own branches work on both for Claude,
+- **Three install paths.** The one-line installer is for Linux; Windows runs
+  it inside WSL2; macOS installs with Homebrew, or by hand (below). Own branches work on both for Claude,
   ChatGPT and Grok.
 - **Not a sandbox.** The gate covers every request an assistant makes
   through its tools. An agent with shell access runs as you, and Codex's
