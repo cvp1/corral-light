@@ -90,6 +90,20 @@ class Static(unittest.TestCase):
         r = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_wsl_uses_device_codes_and_skips_xdg_utils(self):
+        # /proc cannot be stubbed for a behaviour test, so pin the shape: the
+        # WSL probe reads the kernel release without a pipe (pipefail), comes
+        # before the HEADLESS decision, and forces HEADLESS=1 after the
+        # DISPLAY check (WSLg sets DISPLAY), so xdg-utils is not installed and
+        # grok/codex sign in with --device-auth.
+        probe = TEXT.index("grep -i microsoft /proc/sys/kernel/osrelease >/dev/null")
+        display = TEXT.index('HEADLESS=0; [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && HEADLESS=1')
+        forced = TEXT.index('if [ "$WSL" = 1 ]; then\n    # WSLg may set DISPLAY')
+        self.assertLess(probe, display)
+        self.assertLess(display, forced)
+        self.assertIn("HEADLESS=1", TEXT[forced:forced + 400])
+        self.assertLess(forced, TEXT.index('[ "$HEADLESS" = 0 ] && ! have xdg-open'))
+
     def test_strict_mode_and_error_trap(self):
         self.assertIn("set -Eeuo pipefail", TEXT)
         self.assertIn("trap on_error ERR", TEXT)

@@ -65,12 +65,47 @@ def paired_url(base):
     return f"{base}/#pair={code}"
 
 
-def opener(platform=None, env=None):
+# Windows' own URL handler, reachable from WSL through interop even when the
+# Windows PATH is not appended to the Linux one (wsl.conf appendWindowsPath).
+WIN_RUNDLL32 = "/mnt/c/Windows/System32/rundll32.exe"
+
+
+def is_wsl():
+    """True inside Windows Subsystem for Linux. The kernel release says so
+    (…-microsoft-standard-WSL2, or …-Microsoft on WSL1); env vars like
+    WSL_DISTRO_NAME are absent under systemd, so they are not used."""
+    try:
+        with open("/proc/sys/kernel/osrelease") as f:
+            return "microsoft" in f.read().lower()
+    except OSError:
+        return False
+
+
+def _windows_opener():
+    """Hand a URL to the Windows default browser from WSL, or None."""
+    found = shutil.which("wslview")
+    if found:
+        return [found]
+    found = shutil.which("rundll32.exe") or (WIN_RUNDLL32 if os.path.isfile(WIN_RUNDLL32) else None)
+    if found:
+        # url.dll's handler passes the URL to ShellExecute verbatim (one argv
+        # entry, no shell), so the #pair= fragment survives.
+        return [found, "url.dll,FileProtocolHandler"]
+    return None
+
+
+def opener(platform=None, env=None, wsl=None):
     """The command that opens a URL on this machine, or None."""
     platform = sys.platform if platform is None else platform
     env = os.environ if env is None else env
     if platform == "darwin":
         return [shutil.which("open")] if shutil.which("open") else None
+    if wsl is None:
+        wsl = platform.startswith("linux") and is_wsl()
+    if wsl:
+        found = _windows_opener()
+        if found:
+            return found
     if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
         return None
     for name in ("xdg-open", "gio"):
@@ -132,6 +167,10 @@ def main(argv=None):
     except subprocess.TimeoutExpired:
         pass
     print(f"opening {base}/ in your browser (paired)", flush=True)
+    if is_wsl():
+        # Windows' handler exits 0 whether or not a browser came up, so the
+        # paired address is always shown as the fallback.
+        print(f"If no browser appeared, open this within five minutes:\n  {url}", flush=True)
     return 0
 
 

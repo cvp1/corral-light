@@ -42,7 +42,7 @@
 
 set -Eeuo pipefail
 
-INSTALLER_VERSION="1.1.4"
+INSTALLER_VERSION="1.2.0"
 
 # ── pins ────────────────────────────────────────────────────────────────────
 CORRAL_LIGHT_REPO="${CORRAL_LIGHT_REPO:-https://github.com/cvp1/corral-light}"
@@ -329,12 +329,25 @@ main() {
     die "glibc $glibc is too old; 2.28 or newer is needed (Ubuntu 20.04+, Debian 10+, Fedora 29+)."
   fi
   ok "glibc ${glibc:-present}"
+  # Windows Subsystem for Linux: the browser is on the Windows side.
+  WSL=0
+  if grep -i microsoft /proc/sys/kernel/osrelease >/dev/null 2>&1; then WSL=1; ok "Windows (WSL): the wall opens in your Windows browser"; fi
   if [ "$NO_SERVICE" = 0 ] && ! systemctl --user show-environment >/dev/null 2>&1; then
-    warn "no systemd user session here (a container, or no login session) — the hub will run for this session only"
+    if [ "$WSL" = 1 ]; then
+      warn "systemd is off in this WSL distro — the hub will run for this session only (install-windows.ps1 turns it on; or add [boot] systemd=true to /etc/wsl.conf, then wsl --shutdown)"
+    else
+      warn "no systemd user session here (a container, or no login session) — the hub will run for this session only"
+    fi
     NO_SERVICE=1
   fi
   HEADLESS=0; [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && HEADLESS=1
-  if [ "$HEADLESS" = 0 ]; then ok "a desktop is available (the browser can open)"; else warn "no desktop display — sign-ins use device codes and the browser address is printed for you"; fi
+  if [ "$WSL" = 1 ]; then
+    # WSLg may set DISPLAY, but no Linux browser is wanted here: the wall goes
+    # to Windows (launch.py), and sign-ins use device codes, which work whether
+    # or not a localhost callback can cross from Windows into the VM.
+    HEADLESS=1
+    ok "sign-ins use device codes: open the link shown, in your Windows browser"
+  elif [ "$HEADLESS" = 0 ]; then ok "a desktop is available (the browser can open)"; else warn "no desktop display — sign-ins use device codes and the browser address is printed for you"; fi
 
   # ── the two questions: before sudo, before any download ───────────────
   if [ -z "$LANES" ]; then
