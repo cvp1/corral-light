@@ -157,7 +157,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--ground);color:var(--ink);
-  font-family:var(--sans);font-size:14.5px;overflow:hidden}
+  font-family:var(--sans);font-size:calc(14.5px * var(--fs,1));overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:none;cursor:pointer}
 /* Visible keyboard focus; --ember is already the focus colour on inputs. */
@@ -173,25 +173,25 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 /* ── pairing ── */
 .pair{position:fixed;inset:0;display:grid;place-items:center;background:var(--ground);z-index:50}
 .pairbox{text-align:center;max-width:440px;padding:34px}
-.pairbox h1{font-family:var(--serif);font-size:34px;margin:0 0 4px;letter-spacing:.4px}
+.pairbox h1{font-family:var(--serif);font-size:calc(34px * var(--fs,1));margin:0 0 4px;letter-spacing:.4px}
 .pairbox .sub{color:var(--dim);margin:0 0 30px}
-.code{font-family:var(--mono);font-size:44px;letter-spacing:7px;color:var(--ember);
+.code{font-family:var(--mono);font-size:calc(44px * var(--fs,1));letter-spacing:7px;color:var(--ember);
   background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px 10px}
-.how{color:var(--dim);margin:26px 0 8px;font-size:12.5px}
-.cmd{font-family:var(--mono);font-size:14px;background:var(--panel);border:1px solid var(--line);
+.how{color:var(--dim);margin:26px 0 8px;font-size:calc(12.5px * var(--fs,1))}
+.cmd{font-family:var(--mono);font-size:calc(14px * var(--fs,1));background:var(--panel);border:1px solid var(--line);
   border-radius:8px;padding:12px 14px;margin:0;color:var(--sage);user-select:all}
-.note{color:var(--faint);font-size:12.5px;margin-top:22px}
+.note{color:var(--faint);font-size:calc(12.5px * var(--fs,1));margin-top:22px}
 #pairkeynote:empty{display:none}
 /* DESIGN-6 S8: Touch your key, and the Security keys list */
 .pairkey{margin:22px 0 0}
-.keybtn{font-size:14px;padding:10px 22px}
-.keylink{color:var(--sage);font-size:13px}
+.keybtn{font-size:calc(14px * var(--fs,1));padding:10px 22px}
+.keylink{color:var(--sage);font-size:calc(13px * var(--fs,1))}
 .sklist{display:grid;gap:6px;margin:4px 0 12px}
 .skrow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 10px;
   border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .sklabel{color:var(--ink)}
-.skorigin{font-family:var(--mono);font-size:11.5px;color:var(--dim);text-align:right}
-.skused{grid-column:1 / -1;font-size:11.5px;color:var(--faint)}
+.skorigin{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--dim);text-align:right}
+.skused{grid-column:1 / -1;font-size:calc(11.5px * var(--fs,1));color:var(--faint)}
 
 /* ── shell ── */
 /* Rail widths are variables so the two folds combine: open or strip on the
@@ -213,9 +213,9 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   gap:9px;width:100%;height:100%;padding:11px 0;background:none;border:0;
   color:var(--faint);cursor:pointer}
 .rail.right.shut .railtab:hover{color:var(--ink);background:var(--raise)}
-.railtabtxt{writing-mode:vertical-rl;font-family:var(--mono);font-size:10.5px;
+.railtabtxt{writing-mode:vertical-rl;font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));
   letter-spacing:1.4px;text-transform:uppercase}
-.railtabnum{min-width:19px;padding:1px 4px;border-radius:8px;font-size:11.5px;
+.railtabnum{min-width:19px;padding:1px 4px;border-radius:8px;font-size:calc(11.5px * var(--fs,1));
   line-height:17px;background:var(--raise);border:1px solid var(--line2);
   color:var(--dim)}
 .railtabnum.hot{background:var(--gold);border-color:var(--gold);color:var(--ground);
@@ -223,11 +223,11 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 /* A trusted "0" reads calm, not like a stray badge -- borderless, dim. */
 .railtabnum.zero{background:none;border-color:transparent;color:var(--faint)}
 .railtabnum.zero.soft{color:var(--dim)}
-.brand{font-family:var(--serif);font-size:21px;padding:16px 18px 12px;letter-spacing:.4px}
+.brand{font-family:var(--serif);font-size:calc(21px * var(--fs,1));padding:16px 18px 12px;letter-spacing:.4px}
 .new{margin:0 14px 14px;padding:9px 12px;border:1px solid var(--line2);border-radius:8px;
-  background:var(--raise);color:var(--ink);font-size:12.5px;text-align:left}
+  background:var(--raise);color:var(--ink);font-size:calc(12.5px * var(--fs,1));text-align:left}
 .new:hover{background:var(--raise);border-color:var(--ember)}
-.lab{font-family:var(--mono);font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;
+.lab{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));letter-spacing:1.4px;text-transform:uppercase;
   color:var(--faint);padding:10px 18px 8px}
 .roster,.needs{flex:1;overflow-y:auto;padding:0 10px 14px}
 .foot{position:relative;padding:10px 14px;border-top:1px solid var(--line);display:flex;
@@ -241,7 +241,7 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 /* The footer's one door to the panels (Settings): status, Settings, appearance. */
 .setbtn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:4px 8px;
   border:1px solid var(--line);border-radius:9px;background:var(--raise);color:var(--faint);
-  font:inherit;font-size:12px;cursor:pointer;flex:none}
+  font:inherit;font-size:calc(12px * var(--fs,1));cursor:pointer;flex:none}
 .setbtn:hover{border-color:var(--line2);color:var(--ink)}
 .setlist{display:flex;flex-direction:column;gap:4px;margin:6px 0 4px}
 .setrow{display:grid;grid-template-columns:22px 1fr;gap:1px 10px;align-items:baseline;
@@ -249,12 +249,12 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   background:var(--raise);color:var(--ink);font:inherit;cursor:pointer}
 .setrow:hover{border-color:var(--line2)}
 .setrow .sg{grid-row:span 2;color:var(--faint);text-align:center}
-.setrow .st{font-size:13px}
-.setrow .sd{font-size:11.5px;color:var(--faint)}
+.setrow .st{font-size:calc(13px * var(--fs,1))}
+.setrow .sd{font-size:calc(11.5px * var(--fs,1));color:var(--faint)}
 .appearance{display:flex;align-items:center;gap:5px;height:28px;padding:4px 7px;
   border:1px solid var(--line);border-radius:9px;background:var(--raise);color:var(--faint)}
 .appearance:hover{border-color:var(--line2);color:var(--ink)}
-.appearance-chevron{font-size:10px;line-height:1;translate:0 1px}
+.appearance-chevron{font-size:calc(10px * var(--fs,1));line-height:1;translate:0 1px}
 .theme-mark{display:grid;grid-template-columns:repeat(3,1fr);width:25px;height:16px;
   overflow:hidden;border-radius:6px;border:1px solid color-mix(in srgb,var(--line2) 65%,transparent);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.24);flex:none}
@@ -263,17 +263,26 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   padding:7px;background:color-mix(in srgb,var(--panel) 94%,transparent);
   border:1px solid var(--line2);border-radius:14px;box-shadow:var(--shadow-md);
   backdrop-filter:blur(24px) saturate(130%);max-height:min(430px,calc(100vh - 84px));max-height:min(430px,calc(100dvh - 84px));overflow-y:auto}
+.textsize{display:flex;align-items:center;gap:6px;padding:6px 9px 9px;margin-bottom:5px;
+  border-bottom:1px solid var(--line);color:var(--ink)}
+.textsize-lab{flex:1;font-size:calc(12.5px * var(--fs,1));font-weight:650}
+.textsize-pct{min-width:40px;text-align:center;font-family:var(--mono);
+  font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
+.textsize button{padding:3px 8px;border:1px solid var(--line);border-radius:7px;
+  background:var(--raise);font-size:calc(12px * var(--fs,1))}
+.textsize button:hover:not(:disabled){border-color:var(--line2)}
+.textsize button:disabled{opacity:.4;cursor:default}
 .theme-option{display:flex;align-items:center;gap:10px;width:100%;padding:8px 9px;
   border:1px solid transparent;border-radius:9px;text-align:left;color:var(--ink)}
 .theme-option:hover,.theme-option:focus-visible{background:var(--raise)}
 .theme-option.on{background:color-mix(in srgb,var(--raise) 74%,transparent);border-color:var(--line)}
 .theme-option .theme-mark{width:38px;height:24px;border-radius:8px}
 .theme-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.theme-name{font-size:12.5px;font-weight:650}
-.theme-note{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.theme-check{color:var(--sage);font-size:12px;opacity:0}
+.theme-name{font-size:calc(12.5px * var(--fs,1));font-weight:650}
+.theme-note{font-size:calc(10.5px * var(--fs,1));color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-check{color:var(--sage);font-size:calc(12px * var(--fs,1));opacity:0}
 .theme-option.on .theme-check{opacity:1}
-.conn{font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.conn{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint)}
 .conn.on{color:var(--sage)} .conn.off{color:var(--rust)}
 
 /* roster */
@@ -301,31 +310,31 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .pane.detached{opacity:.9}
 .minchip.detached .d{background:var(--line2)}
 .rit .txt{min-width:0;flex:1}
-.rit .t{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rit .t{font-size:calc(12.5px * var(--fs,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rit.min{opacity:.82}
 .rit.min .t{font-style:italic}
 /* Scheduled rows keep a single hover ✕ (unschedule / dismiss). */
 .rit .acts{display:flex;gap:2px;opacity:0;transition:.12s}
 .rit:hover .acts,.rit.on .acts{opacity:1}
-.rit .a{font-size:12.5px;color:var(--faint);padding:2px 4px;border-radius:4px;line-height:1}
+.rit .a{font-size:calc(12.5px * var(--fs,1));color:var(--faint);padding:2px 4px;border-radius:4px;line-height:1}
 .rit .a:hover{color:var(--ink);background:var(--line)}
 .rit .more{flex:none;width:22px;height:22px;padding:0;border-radius:6px;color:var(--faint);
-  font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;
+  font-size:calc(15px * var(--fs,1));line-height:1;display:inline-flex;align-items:center;justify-content:center;
   opacity:0;transition:opacity .12s}
 .rit:hover .more,.rit.on .more,.rit .more:focus-visible{opacity:1}
 .rit .more:hover{color:var(--ink);background:var(--line)}
-.rit .pinmark{color:var(--gold);font-size:10px;flex:none}
+.rit .pinmark{color:var(--gold);font-size:calc(10px * var(--fs,1));flex:none}
 .rit input.ren{width:100%;background:var(--ground);border:1px solid var(--ember);border-radius:6px;
-  color:var(--ink);font-size:12.5px;padding:3px 6px;font-family:var(--sans)}
-.rit .badge,.minchip .badge{font-family:var(--mono);font-size:10.5px;color:var(--ground);background:var(--gold);
+  color:var(--ink);font-size:calc(12.5px * var(--fs,1));padding:3px 6px;font-family:var(--sans)}
+.rit .badge,.minchip .badge{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--ground);background:var(--gold);
   border-radius:8px;padding:1px 6px;font-weight:700;flex:none}
-.rit .s{font-family:var(--mono);font-size:11.5px;color:var(--faint);
+.rit .s{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes pulse{50%{opacity:.35}}
 
 /* ── center column: room bar over grid or stage ── */
 .center{display:flex;flex-direction:column;min-height:0;min-width:0}
-.room{font-family:var(--mono);font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;
+.room{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));letter-spacing:.6px;text-transform:uppercase;
   color:var(--faint);padding:5px 12px;border-radius:6px;border:1px solid transparent}
 .room:hover{color:var(--ink);background:var(--panel)}
 .room.on{color:var(--ink);background:var(--raise);border-color:var(--line)}
@@ -349,10 +358,10 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
      margin hands that room back to the gap when nothing scrolls. */
   height:44px;margin-bottom:-11px;box-sizing:border-box}
 .minbar::before{content:'Minimized';flex:none;height:32px;line-height:32px;padding:0 4px 0 2px;font-family:var(--mono);
-  font-size:10.5px;letter-spacing:.7px;text-transform:uppercase;color:var(--faint)}
+  font-size:calc(10.5px * var(--fs,1));letter-spacing:.7px;text-transform:uppercase;color:var(--faint)}
 /* Uniform fixed-size tabs, so a chip's width never depends on its title. */
 .minchip{display:flex;align-items:center;gap:8px;background:var(--raise);border:1px solid var(--line2);
-  border-radius:10px;padding:0 12px;font-size:12.5px;cursor:pointer;color:var(--ink);
+  border-radius:10px;padding:0 12px;font-size:calc(12.5px * var(--fs,1));cursor:pointer;color:var(--ink);
   flex:0 0 220px;width:220px;min-width:0;height:32px;box-sizing:border-box;
   box-shadow:var(--shadow-sm);transition:border-color .12s,transform .12s,background .12s}
 .minchip .mt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -379,15 +388,15 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .empty{grid-column:1/-1;display:grid;place-items:center;height:70vh;text-align:center;color:var(--dim);
   /* Rows packed in the middle so the first-run lines read as one group. */
   align-content:center;row-gap:6px}
-.empty h2{font-family:var(--serif);font-size:24px;color:var(--ink);margin:0 0 8px;font-weight:400}
+.empty h2{font-family:var(--serif);font-size:calc(24px * var(--fs,1));color:var(--ink);margin:0 0 8px;font-weight:400}
 /* First-run empty state. */
-.empty .emptygo{margin:4px 0 14px;padding:9px 16px;font-size:13px}
-.empty .emptyline{font-size:12.5px;line-height:1.9}
+.empty .emptygo{margin:4px 0 14px;padding:9px 16px;font-size:calc(13px * var(--fs,1))}
+.empty .emptyline{font-size:calc(12.5px * var(--fs,1));line-height:1.9}
 .empty .emptyline.dim{color:var(--faint);margin-top:6px}
-.empty .emptyline kbd{font-family:var(--sans);font-size:10.5px;color:var(--dim);
+.empty .emptyline kbd{font-family:var(--sans);font-size:calc(10.5px * var(--fs,1));color:var(--dim);
   background:var(--raise);border:1px solid var(--line);border-radius:5px;
   padding:1px 5px;margin:0 2px}
-.empty .emptyline code{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.empty .emptyline code{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
 
 /* the ? overlay */
 /* The alerts row: its bell dim until this device is subscribed. */
@@ -397,11 +406,11 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .keysbody{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;
   align-items:baseline;margin:6px 0 4px;max-height:60vh;overflow-y:auto}
 .keysrow{display:contents}
-.keyscombo{font-family:var(--mono);font-size:11.5px;color:var(--ink);
+.keyscombo{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--ink);
   white-space:nowrap;text-align:right}
-.keyswhat{font-size:12.5px;color:var(--dim)}
+.keyswhat{font-size:calc(12.5px * var(--fs,1));color:var(--dim)}
 /* The scope sits under its description rather than in a mostly empty column. */
-.keyswhere{grid-column:2;font-size:11px;color:var(--faint);margin-top:-5px}
+.keyswhere{grid-column:2;font-size:calc(11px * var(--fs,1));color:var(--faint);margin-top:-5px}
 
 /* pane */
 .pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
@@ -419,10 +428,10 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .ph1 .dot.d-dead{background:var(--rust)}
 .ph1 .dot.d-idle{background:var(--line2)}
 .ph1 .dot.d-paused{background:transparent;border:1px solid var(--line2)}
-.ph .nm{font-size:13px;font-weight:650;letter-spacing:-.1px;min-width:0;
+.ph .nm{font-size:calc(13px * var(--fs,1));font-weight:650;letter-spacing:-.1px;min-width:0;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The state word: quiet by default; only needs-you and your-turn carry colour. */
-.ph1 .st{font-family:var(--mono);font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;
+.ph1 .st{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));letter-spacing:.8px;text-transform:uppercase;
   color:var(--faint);flex:none}
 .ph1 .st.d-needs-you{color:var(--gold)}
 .ph1 .st.d-your-turn{color:var(--sage)}
@@ -430,13 +439,13 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .ph1 .st.d-dead{color:var(--rust)}
 .ph1 .ctl{display:flex;align-items:center;gap:1px;margin-left:auto;flex:none}
 .ph .x{width:26px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;
-  border-radius:7px;color:var(--faint);font-size:15px;line-height:1}
+  border-radius:7px;color:var(--faint);font-size:calc(15px * var(--fs,1));line-height:1}
 .ph .x:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .ph .x.close:hover{color:var(--rust)}
-.ph .x.more{font-size:17px;letter-spacing:-1px}
+.ph .x.more{font-size:calc(17px * var(--fs,1));letter-spacing:-1px}
 /* Facts: plain mono text, dot-separated, no badges. The directory yields first. */
 .ph2{display:flex;align-items:center;min-width:0;padding:0 4px 0 15px;
-  font-family:var(--mono);font-size:11px;color:var(--faint);white-space:nowrap}
+  font-family:var(--mono);font-size:calc(11px * var(--fs,1));color:var(--faint);white-space:nowrap}
 .ph2 .f{display:inline-block;flex:none;min-width:0;padding:0;border:0;background:none;
   color:inherit;font:inherit;text-transform:none;letter-spacing:0;border-radius:3px}
 .ph2 .f + .f::before{content:'·';margin:0 6px;color:var(--line2)}
@@ -462,26 +471,26 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .ph2 .f.wt.gone{color:var(--faint);text-decoration:line-through}
 
 .log{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:9px}
-.msg{font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.msg{font-size:calc(13.5px * var(--fs,1));line-height:1.6;white-space:pre-wrap;word-break:break-word}
 .msg.user{color:var(--dusk);border-left:2px solid var(--line2);padding-left:10px}
 /* Some agents' tool titles are long unspaced commands or paths; let them wrap. */
-.tool{font-family:var(--mono);font-size:12.5px;color:var(--dim);background:var(--raise);
+.tool{font-family:var(--mono);font-size:calc(12.5px * var(--fs,1));color:var(--dim);background:var(--raise);
   border:1px solid var(--line);border-radius:6px;padding:7px 10px;
   overflow-wrap:anywhere;word-break:break-word}
 .tool b{color:var(--ink);font-weight:600}
 .tool .ok{color:var(--sage)} .tool .run{color:var(--dusk)}
 /* native-Claude tool rows: ⏺ head, ⎿ result preview */
 .tool .trow{display:flex;align-items:baseline;gap:7px}
-.tool .tdot{font-size:10px;line-height:1}
+.tool .tdot{font-size:calc(10px * var(--fs,1));line-height:1}
 .tool .tdot.ok{color:var(--sage)} .tool .tdot.run{color:var(--gold)}
 .tool .tdot.bad{color:var(--rust)}
 .tool .tres{white-space:pre-wrap;color:var(--faint);margin:4px 0 0 4px;
-  font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+  font-size:calc(12px * var(--fs,1));line-height:1.5;overflow-wrap:anywhere}
 .tool .tres.x{cursor:pointer}
 .tool .tres.x:hover{color:var(--dim)}
 .tool .tel{color:var(--faint);user-select:none}
 /* the agent's plan, drawn as the TUI's todo list */
-.planbox .plent{display:flex;gap:8px;margin:4px 0 0 4px;font-size:12px;line-height:1.5;
+.planbox .plent{display:flex;gap:8px;margin:4px 0 0 4px;font-size:calc(12px * var(--fs,1));line-height:1.5;
   color:var(--dim);overflow-wrap:anywhere}
 .planbox .plent.completed{color:var(--faint);text-decoration:line-through}
 .planbox .plent.in_progress{color:var(--ink)}
@@ -489,10 +498,10 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .planbox .plent.in_progress .pglyph{color:var(--gold)}
 .planbox .plent.completed .pglyph{color:var(--sage);text-decoration:none}
 /* thinking — gray italic behind the "every step" eye, the native gray */
-.thought{font-size:12.5px;line-height:1.55;color:var(--faint);font-style:italic;
+.thought{font-size:calc(12.5px * var(--fs,1));line-height:1.55;color:var(--faint);font-style:italic;
   white-space:pre-wrap;word-break:break-word;border-left:2px solid var(--line);padding-left:10px}
 .thought .tmark{user-select:none;font-style:normal}
-.sys{font-family:var(--mono);font-size:11.5px;color:var(--faint);text-align:center;padding:2px}
+.sys{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint);text-align:center;padding:2px}
 .sys.err{color:var(--rust)}
 .sys.auto{color:var(--dim);cursor:help}
 /* the working line, shaped like the native spinner */
@@ -504,7 +513,7 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){.sys.working .wstar{animation:none}}
 
 /* collapsed detail — the transcript should read like a conversation */
-.steps{font-family:var(--mono);font-size:11.5px;color:var(--faint);cursor:pointer;
+.steps{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint);cursor:pointer;
   border-left:2px solid var(--line);padding:2px 0 2px 10px;user-select:none}
 .steps:hover{color:var(--dim);border-left-color:var(--ember)}
 .steps .cx{color:var(--faint);margin-right:6px}
@@ -512,20 +521,20 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 
 /* permission — the thing this whole app exists for */
 .perm{border:1px solid var(--gold);background:color-mix(in srgb, var(--gold) 18%, var(--raise));border-radius:8px;padding:11px 12px}
-.perm .h{font-size:12.5px;color:var(--gold);font-weight:600;margin-bottom:7px}
-.perm .why{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-bottom:8px}
+.perm .h{font-size:calc(12.5px * var(--fs,1));color:var(--gold);font-weight:600;margin-bottom:7px}
+.perm .why{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--dim);margin-bottom:8px}
 .perm .why.expired{color:var(--rust)}
-.perm pre{font-family:var(--mono);font-size:12px;background:var(--ground);border:1px solid var(--line);
+.perm pre{font-family:var(--mono);font-size:calc(12px * var(--fs,1));background:var(--ground);border:1px solid var(--line);
   border-radius:6px;padding:8px;margin:0 0 9px;max-height:190px;overflow:auto;white-space:pre-wrap}
 .perm pre .add{color:var(--sage)} .perm pre .del{color:var(--rust)}
 .perm .opts{display:flex;gap:7px;flex-wrap:wrap}
-.pbtn{font-size:12.5px;padding:5px 12px;border:1px solid var(--line2);border-radius:6px;background:var(--raise)}
+.pbtn{font-size:calc(12.5px * var(--fs,1));padding:5px 12px;border:1px solid var(--line2);border-radius:6px;background:var(--raise)}
 .pbtn.allow{border-color:color-mix(in srgb, var(--sage) 55%, var(--line2));color:var(--sage)}
 .pbtn.allow:hover{background:color-mix(in srgb, var(--sage) 22%, var(--raise))}
 .pbtn.reject{border-color:color-mix(in srgb, var(--rust) 55%, var(--line2));color:var(--rust)}
 .pbtn.reject:hover{background:color-mix(in srgb, var(--rust) 22%, var(--raise))}
 .pbtn:hover{background:var(--raise)}
-.pbtn .pnum{font-family:var(--mono);font-size:10.5px;color:var(--faint);
+.pbtn .pnum{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--faint);
   border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:7px}
 
 /* markdown transcript — agent replies render structure, not punctuation */
@@ -534,17 +543,17 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .msg.md p+p,.msg.md ul,.msg.md ol,.msg.md pre,.msg.md .mdtbl{margin-top:7px}
 .msg.md ul,.msg.md ol{margin-bottom:0;padding-left:22px}
 .msg.md li{margin:2px 0}
-.msg.md code{font-family:var(--mono);font-size:12px;background:var(--raise);
+.msg.md code{font-family:var(--mono);font-size:calc(12px * var(--fs,1));background:var(--raise);
   border:1px solid var(--line);border-radius:4px;padding:0 4px}
-.msg.md pre{font-family:var(--mono);font-size:12px;background:var(--raise);
+.msg.md pre{font-family:var(--mono);font-size:calc(12px * var(--fs,1));background:var(--raise);
   border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin-bottom:0;
   overflow-x:auto;white-space:pre}
 .msg.md pre code{background:none;border:0;padding:0}
 .msg.md .codeblk{position:relative;margin:6px 0 0}
 .msg.md .codeblk pre{margin:0}
 .codebar{position:absolute;top:4px;right:6px;display:flex;align-items:center;gap:6px;z-index:1}
-.codelang{font-family:var(--mono);font-size:10.5px;color:var(--faint);text-transform:lowercase}
-.codecopy{font:inherit;font-size:11px;line-height:1;padding:4px 8px;border-radius:5px;cursor:pointer;
+.codelang{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--faint);text-transform:lowercase}
+.codecopy{font:inherit;font-size:calc(11px * var(--fs,1));line-height:1;padding:4px 8px;border-radius:5px;cursor:pointer;
   border:1px solid var(--line2);background:var(--ground);color:var(--dim)}
 .codecopy:hover{color:var(--ink);border-color:var(--ink)}
 /* Pointer devices see the bar on hover; touch screens always see it. */
@@ -554,19 +563,19 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 @media (hover:none){.codecopy{padding:8px 12px}.msg.md .codeblk pre{padding-top:38px}}
 .msg.md .mdh{font-weight:650;color:var(--ink);margin:10px 0 2px}
 .msg.md .mdh:first-child{margin-top:0}
-.msg.md .mdh1{font-size:16px}.msg.md .mdh2{font-size:15px}
-.msg.md .mdh3{font-size:14px}.msg.md .mdh4{font-size:13.5px}
+.msg.md .mdh1{font-size:calc(16px * var(--fs,1))}.msg.md .mdh2{font-size:calc(15px * var(--fs,1))}
+.msg.md .mdh3{font-size:calc(14px * var(--fs,1))}.msg.md .mdh4{font-size:calc(13.5px * var(--fs,1))}
 .msg.md hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 .msg.md a{color:var(--dusk)}
 .msg.md .mdtbl{overflow-x:auto}
-.msg.md table{border-collapse:collapse;font-size:12.5px}
+.msg.md table{border-collapse:collapse;font-size:calc(12.5px * var(--fs,1))}
 .msg.md th,.msg.md td{border:1px solid var(--line);padding:4px 9px;text-align:left}
 .msg.md th{background:var(--raise);font-weight:600}
 /* The same card in the narrower rail; it stays fully readable. */
 .ncard .perm{margin:8px 0 6px;padding:9px 10px;border-radius:6px}
-.ncard .perm pre{font-size:11px;max-height:150px}
-.ncard .perm .h{font-size:12px}
-.ncard .pbtn{font-size:11.5px;padding:4px 9px}
+.ncard .perm pre{font-size:calc(11px * var(--fs,1));max-height:150px}
+.ncard .perm .h{font-size:calc(12px * var(--fs,1))}
+.ncard .pbtn{font-size:calc(11.5px * var(--fs,1));padding:4px 9px}
 
 .composer{border-top:1px solid var(--line);padding:9px;display:flex;gap:8px;background:var(--raise);
   position:relative}
@@ -579,17 +588,17 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
   border-bottom:1px solid var(--line)}
 .acrow:last-child{border-bottom:none}
 .acrow.on{background:var(--raise)}
-.acn{font-family:var(--mono);font-size:12.5px;color:var(--ember);white-space:nowrap}
-.acd{font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acn{font-family:var(--mono);font-size:calc(12.5px * var(--fs,1));color:var(--ember);white-space:nowrap}
+.acd{font-size:calc(11.5px * var(--fs,1));color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .composer textarea{flex:1;background:var(--ground);border:1px solid var(--line);border-radius:6px;
-  padding:8px 10px;font-size:12.5px;resize:none;min-height:38px;max-height:130px;font-family:var(--sans)}
+  padding:8px 10px;font-size:calc(12.5px * var(--fs,1));resize:none;min-height:38px;max-height:130px;font-family:var(--sans)}
 .composer textarea:focus{outline:none;border-color:var(--ember)}
 .composer .send{padding:0 14px;border:1px solid var(--line2);border-radius:6px;background:var(--panel);
-  font-size:12.5px;color:var(--dim)}
+  font-size:calc(12.5px * var(--fs,1));color:var(--dim)}
 .composer .send:hover{color:var(--ink);border-color:var(--ember)}
 /* Stop: present only while the pane works (the pane carries `working`). */
 .composer .stop{display:none;padding:0 12px;border:1px solid var(--line2);border-radius:6px;
-  background:var(--panel);font-size:12.5px;color:var(--dim)}
+  background:var(--panel);font-size:calc(12.5px * var(--fs,1));color:var(--dim)}
 .pane.working .composer .stop{display:inline-block}
 .composer .stop:hover{color:var(--ink);border-color:var(--ember)}
 .composer .stop.force{color:var(--ember);border-color:var(--ember)}
@@ -598,7 +607,7 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 /* ── terminal panes (host:<box> shell lanes) ──
    Monospace throughout, no bubbles, no message gap; the prompt glyph separates
    commands. */
-.pane.term .log{font-family:var(--mono);font-size:12.5px;line-height:1.5;
+.pane.term .log{font-family:var(--mono);font-size:calc(12.5px * var(--fs,1));line-height:1.5;
   gap:0;background:var(--ground)}
 .pane.term .tcmd{white-space:pre-wrap;word-break:break-word;color:var(--ink);
   font-weight:600;margin-top:9px}
@@ -608,17 +617,17 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .pane.term .sys{text-align:left;padding:2px 0}
 .composer.term{font-family:var(--mono);background:var(--ground);
   align-items:center;gap:8px;padding:9px 14px}
-.composer.term .pr{color:var(--sage);font-weight:700;font-size:12.5px}
+.composer.term .pr{color:var(--sage);font-weight:700;font-size:calc(12.5px * var(--fs,1))}
 .composer.term input{flex:1;background:none;border:none;outline:none;
-  font-family:var(--mono);font-size:12.5px;color:var(--ink);padding:2px 0}
+  font-family:var(--mono);font-size:calc(12.5px * var(--fs,1));color:var(--ink);padding:2px 0}
 .composer.term input::placeholder{color:var(--faint)}
 
 /* needs-you rail */
 .ncard{background:var(--raise);border:1px solid var(--line);border-left:3px solid var(--gold);
   border-radius:8px;padding:10px 11px;margin-bottom:8px;cursor:pointer}
 .ncard:hover{border-color:var(--line2);border-left-color:var(--gold)}
-.ncard .t{font-size:12.5px;margin-bottom:4px}
-.ncard .m{font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.ncard .t{font-size:calc(12.5px * var(--fs,1));margin-bottom:4px}
+.ncard .m{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint)}
 .ncard.dead{border-left-color:var(--rust)}
 /* Module notices (plan §4.7): level from a fixed table, never a module string;
    the same colours as the module dialog's levels. */
@@ -626,13 +635,13 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .ncard.nmod.warn{border-left-color:var(--gold)}
 .ncard.nmod.bad{border-left-color:var(--rust)}
 .facts{margin-top:7px}
-.fbtn{font-size:11.5px;padding:3px 10px;border:1px solid var(--line2);border-radius:6px;
+.fbtn{font-size:calc(11.5px * var(--fs,1));padding:3px 10px;border:1px solid var(--line2);border-radius:6px;
   background:var(--panel);color:var(--dim)}
 .fbtn.go{border-color:color-mix(in srgb, var(--sage) 55%, var(--line2));color:var(--sage)}
 .fbtn.on{border-color:color-mix(in srgb, var(--gold) 55%, var(--line2));color:var(--gold)}
 .fbtn:hover{background:var(--raise);color:var(--ink)}
-.fnote{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
-.calm{color:var(--faint);font-size:12.5px;padding:8px 8px;line-height:1.6}
+.fnote{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--faint)}
+.calm{color:var(--faint);font-size:calc(12.5px * var(--fs,1));padding:8px 8px;line-height:1.6}
 
 /* dialog */
 /* Cap dialog height so tall dialogs scroll instead of clipping Start. */
@@ -640,30 +649,30 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line2);bo
   padding:0;max-width:480px;width:92%;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.62)}
 .dlg{padding:20px 22px 16px;display:flex;flex-direction:column;gap:13px}
-.dlg h2{font-family:var(--serif);font-size:20px;margin:0;font-weight:400}
-.dlg label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--dim)}
+.dlg h2{font-family:var(--serif);font-size:calc(20px * var(--fs,1));margin:0;font-weight:400}
+.dlg label{display:flex;flex-direction:column;gap:5px;font-size:calc(12.5px * var(--fs,1));color:var(--dim)}
 .dlg input,.dlg select,.dlg textarea{background:var(--ground);border:1px solid var(--line);border-radius:6px;
-  padding:8px 10px;font-size:12.5px}
+  padding:8px 10px;font-size:calc(12.5px * var(--fs,1))}
 .dlg input:focus,.dlg select:focus,.dlg textarea:focus{outline:none;border-color:var(--ember)}
-.hint{font-size:11.5px;color:var(--faint);margin:0;min-height:30px;line-height:1.5}
+.hint{font-size:calc(11.5px * var(--fs,1));color:var(--faint);margin:0;min-height:30px;line-height:1.5}
 .dlg menu{display:flex;gap:8px;justify-content:flex-end;margin:4px 0 0;padding:0}
 
 #palette{max-width:560px;top:14%;translate:0 0}
 .paldlg{padding:10px}
 #pal-q{width:100%;background:var(--ground);border:1px solid var(--line);border-radius:8px;
-  padding:11px 13px;font-size:14.5px;color:var(--ink)}
+  padding:11px 13px;font-size:calc(14.5px * var(--fs,1));color:var(--ink)}
 #pal-q:focus{outline:none;border-color:var(--ember)}
 .palres{max-height:340px;overflow-y:auto;margin-top:8px}
 .palrow{display:flex;align-items:center;gap:9px;padding:8px 8px;border-radius:6px;cursor:pointer}
 .palrow.on{background:var(--raise)}
 .palrow .pill.corp{flex:none}
-.palrow .t{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.btn{padding:7px 15px;border:1px solid var(--line2);border-radius:6px;background:var(--raise);font-size:12.5px}
+.palrow .t{font-size:calc(13.5px * var(--fs,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{padding:7px 15px;border:1px solid var(--line2);border-radius:6px;background:var(--raise);font-size:calc(12.5px * var(--fs,1))}
 .btn.go{border-color:color-mix(in srgb, var(--sage) 55%, var(--line2));color:var(--sage)}
 .btn:hover{background:var(--raise)}
 
 .toast{position:fixed;right:18px;bottom:18px;background:var(--raise);border:1px solid var(--line2);
-  border-radius:8px;padding:11px 15px;font-size:12.5px;max-width:44ch;opacity:0;
+  border-radius:8px;padding:11px 15px;font-size:calc(12.5px * var(--fs,1));max-width:44ch;opacity:0;
   transform:translateY(6px);transition:.18s;pointer-events:none;z-index:60}
 .toast.show{opacity:1;transform:none}
 .toast.bad{border-color:var(--rust);color:#e6b3ab}
@@ -686,7 +695,7 @@ dialog::backdrop{background:rgba(0,0,0,.62)}
 .rit.sched.failed .dot{border-color:var(--rust)}
 .rit .s.err{color:var(--rust)}
 .dlg .when{margin-top:2px}
-.pill.corp{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;
+.pill.corp{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.7px;
   border:1px solid var(--line2);border-radius:20px;padding:2px 8px;color:var(--dim);flex:none}
 .pill.corp.vault{color:var(--dusk)} .pill.corp.decision{color:var(--gold)}
 .pill.corp.brief{color:var(--sage)} .pill.corp.research{color:var(--ember)}
@@ -705,13 +714,13 @@ dialog::backdrop{background:rgba(0,0,0,.62)}
 .rit.uncertain .dot{background:var(--ember);animation:pulse 1.4s infinite}
 .lab.clicky{cursor:pointer;user-select:none}
 .lab.clicky:hover{color:var(--ink)}
-.ncard .pick{display:flex;align-items:center;gap:6px;font-size:11.5px;
+.ncard .pick{display:flex;align-items:center;gap:6px;font-size:calc(11.5px * var(--fs,1));
   color:var(--faint);margin-bottom:4px;cursor:pointer}
-.perm .why.dig{font-size:10.5px;color:var(--faint);letter-spacing:.03em}
+.perm .why.dig{font-size:calc(10.5px * var(--fs,1));color:var(--faint);letter-spacing:.03em}
 
 /* ── Today / Mail / Fleet rooms share the stage's page shell ── */
 .page{max-width:820px;margin:0 auto;padding:22px 28px 60px}
-.chip{font-size:12.5px;color:var(--dim);background:var(--panel);
+.chip{font-size:calc(12.5px * var(--fs,1));color:var(--dim);background:var(--panel);
   border:1px solid var(--line);border-radius:20px;padding:4px 12px;line-height:1.5}
 .chip.hot{color:var(--rust);border-color:color-mix(in srgb,var(--rust) 40%,var(--line))}
 
@@ -723,22 +732,22 @@ dialog::backdrop{background:rgba(0,0,0,.62)}
 .log ::selection{background:color-mix(in srgb, var(--dusk) 42%, transparent)}
 .pane.selhold{position:relative}
 .pane.selhold::after{content:'⏸ paused while you select';position:absolute;top:58px;right:10px;
-  font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;color:var(--gold);
+  font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));letter-spacing:.5px;color:var(--gold);
   background:var(--raise);border:1px solid var(--line2);border-radius:8px;
   padding:2px 8px;pointer-events:none;z-index:3}
 .copyflash{position:fixed;transform:translate(-50%,-130%);font-family:var(--mono);
-  font-size:11.5px;color:var(--sage);background:var(--raise);border:1px solid var(--line2);
+  font-size:calc(11.5px * var(--fs,1));color:var(--sage);background:var(--raise);border:1px solid var(--line2);
   border-radius:8px;padding:2px 8px;pointer-events:none;z-index:99;
   transition:opacity .45s ease .25s, transform .7s ease}
 .copyflash.go{opacity:0;transform:translate(-50%,-240%)}
 .findbar{display:flex;gap:7px;align-items:center;padding:7px 12px;
   border-bottom:1px solid var(--line);background:var(--raise)}
 .findbar input{flex:1;background:var(--ground);border:1px solid var(--line);
-  border-radius:6px;padding:4px 9px;font-size:12.5px;color:var(--ink)}
+  border-radius:6px;padding:4px 9px;font-size:calc(12.5px * var(--fs,1));color:var(--ink)}
 .findbar input:focus{outline:none;border-color:var(--ember)}
-.findbar .fct{font-family:var(--mono);font-size:11.5px;color:var(--faint);
+.findbar .fct{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint);
   min-width:66px;text-align:right}
-.findbar .x{color:var(--faint);font-size:12.5px;padding:0 4px}
+.findbar .x{color:var(--faint);font-size:calc(12.5px * var(--fs,1));padding:0 4px}
 .findbar .x:hover{color:var(--ink)}
 .ph .x.fon{color:var(--ember)}
 ::highlight(find){background-color:color-mix(in srgb, var(--gold) 45%, transparent)}
@@ -746,11 +755,11 @@ dialog::backdrop{background:rgba(0,0,0,.62)}
 
 /* The Docket: an ask card shows the exact artifact an answer would authorize. */
 .ncard.ask{border-left-color:var(--dusk)}
-.ncard.ask .why{font-size:12.5px;color:var(--dim);margin:6px 0}
-.ncard.ask .artifact{font-family:var(--mono);font-size:11.5px;background:var(--ground);
+.ncard.ask .why{font-size:calc(12.5px * var(--fs,1));color:var(--dim);margin:6px 0}
+.ncard.ask .artifact{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));background:var(--ground);
   border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:7px 0;
   max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.ncard.ask code{font-family:var(--mono);font-size:11.5px;color:var(--sage)}
+.ncard.ask code{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--sage)}
 .ncard.ask .fbtn.yes{border-color:var(--sage);color:var(--sage)}
 .ncard.ask .fbtn.yes:hover{background:var(--sage);color:var(--ground)}
 .ncard.ask .fnote{color:var(--gold)}
@@ -764,7 +773,7 @@ dialog::backdrop{background:rgba(0,0,0,.62)}
   --shadow-md:0 18px 50px rgb(var(--shadow-rgb) / .24),0 2px 8px rgb(var(--shadow-rgb) / .15);
   --hairline:color-mix(in srgb,var(--line) 76%,transparent);
 }
-html,body{font-family:var(--sans);font-size:14px}
+html,body{font-family:var(--sans);font-size:calc(14px * var(--fs,1))}
 body{
   background:
     radial-gradient(900px 580px at 68% -16%,color-mix(in srgb,var(--wash-a) 12%,transparent),transparent 68%),
@@ -781,7 +790,7 @@ body{
 .rail.right{border-left:1px solid var(--hairline);box-shadow:-12px 0 38px rgba(0,0,0,.06)}
 .brand{
   display:flex;align-items:center;gap:8px;padding:11px 10px 10px 14px;
-  font-family:var(--display);font-size:15px;font-weight:690;letter-spacing:-.3px;
+  font-family:var(--display);font-size:calc(15px * var(--fs,1));font-weight:690;letter-spacing:-.3px;
 }
 .brandmark{
   width:20px;height:20px;flex:none;border-radius:7px;padding:0;border:0;cursor:default;
@@ -796,17 +805,17 @@ body{
   box-shadow:var(--shadow-sm);font-weight:560;
 }
 .new:hover{border-color:color-mix(in srgb,var(--dusk) 74%,var(--line));transform:translateY(-1px)}
-.lab{font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:1.25px}
+.lab{font-family:var(--sans);font-size:calc(10px * var(--fs,1));font-weight:700;letter-spacing:1.25px}
 .roster,.needs{padding-left:9px;padding-right:9px}
 .rit{gap:10px;padding:9px 10px;border-radius:10px;margin-bottom:2px}
 .rit:hover{background:color-mix(in srgb,var(--raise) 72%,transparent)}
 .rit.on{background:var(--raise);border-color:var(--hairline);box-shadow:var(--shadow-sm)}
-.rit .t{font-size:12.5px;font-weight:540}
+.rit .t{font-size:calc(12.5px * var(--fs,1));font-weight:540}
 .foot{border-top-color:var(--hairline);background:color-mix(in srgb,var(--ground) 24%,transparent)}
 
 .center{position:relative;background:color-mix(in srgb,var(--ground) 88%,transparent)}
 .room{
-  position:relative;flex:none;font-family:var(--sans);font-size:12.5px;font-weight:560;
+  position:relative;flex:none;font-family:var(--sans);font-size:calc(12.5px * var(--fs,1));font-weight:560;
   letter-spacing:0;text-transform:none;color:var(--faint);padding:8px 11px;border-radius:9px;
 }
 .room:hover{color:var(--ink);background:color-mix(in srgb,var(--raise) 64%,transparent)}
@@ -818,10 +827,10 @@ body{
 .search-trigger{
   display:flex;align-items:center;gap:9px;flex:none;margin-left:4px;padding:6px 7px 6px 10px;
   border:1px solid var(--hairline);border-radius:9px;background:color-mix(in srgb,var(--panel) 76%,transparent);
-  color:var(--faint);font-size:11.5px;
+  color:var(--faint);font-size:calc(11.5px * var(--fs,1));
 }
 .search-trigger:hover{color:var(--ink);border-color:var(--line2)}
-.search-trigger kbd{font-family:var(--sans);font-size:10px;color:var(--dim);background:var(--raise);
+.search-trigger kbd{font-family:var(--sans);font-size:calc(10px * var(--fs,1));color:var(--dim);background:var(--raise);
   border:1px solid var(--line);border-radius:5px;padding:2px 5px;box-shadow:0 1px 0 var(--line2)}
 
 .grid{gap:14px;padding:14px}
@@ -832,7 +841,7 @@ body{
 .ph{border-bottom-color:var(--hairline);
   background:linear-gradient(180deg,color-mix(in srgb,var(--raise) 96%,white 2%),var(--raise))}
 .log{padding:16px 16px;gap:11px}
-.msg{font-size:13.5px;line-height:1.62}
+.msg{font-size:calc(13.5px * var(--fs,1));line-height:1.62}
 .composer{padding:10px 11px;border-top-color:var(--hairline);background:color-mix(in srgb,var(--raise) 94%,transparent)}
 .composer textarea{border-radius:9px;padding:9px 11px;background:color-mix(in srgb,var(--ground) 90%,transparent)}
 .composer .send{border-radius:9px;padding:0 17px;background:var(--panel);font-weight:580}
@@ -890,8 +899,8 @@ dialog::backdrop{background:rgba(2,5,10,.68);backdrop-filter:blur(5px)}
     background:color-mix(in srgb,var(--panel) 96%,transparent);backdrop-filter:blur(20px)}
   .mobile-actions button,.mobile-actions select{height:44px;border:1px solid var(--line2);
     border-radius:10px;background:var(--raise);color:var(--ink);font:inherit}
-  .mobile-actions button{flex:none;width:44px;font-size:20px;line-height:1;padding:0}
-  .mobile-actions select{min-width:0;flex:1;padding:0 8px;font-size:15px}
+  .mobile-actions button{flex:none;width:44px;font-size:calc(20px * var(--fs,1));line-height:1;padding:0}
+  .mobile-actions select{min-width:0;flex:1;padding:0 8px;font-size:calc(15px * var(--fs,1))}
   #mobile-needs .railtabnum{position:static;display:inline-block}
   /* The bar holds the Needs-you count, so the folded 34px strip goes and the
      pane gets the width back. */
@@ -918,7 +927,7 @@ dialog::backdrop{background:rgba(2,5,10,.68);backdrop-filter:blur(5px)}
  */
 .brand .lightmark{
   font-family:var(--sans);
-  font-size:10px;
+  font-size:calc(10px * var(--fs,1));
   letter-spacing:.16em;
   text-transform:uppercase;
   vertical-align:middle;
@@ -933,55 +942,55 @@ dialog::backdrop{background:rgba(2,5,10,.68);backdrop-filter:blur(5px)}
  * Light-only additions to the shared palette chrome: a snippet and a per-row hint.
  */
 .newrow .search-trigger{flex:1;width:auto;margin:0;justify-content:space-between}
-.search-trigger .si{font-size:14px;line-height:1;color:var(--faint);margin-right:-2px}
+.search-trigger .si{font-size:calc(14px * var(--fs,1));line-height:1;color:var(--faint);margin-right:-2px}
 .search-trigger .long{flex:1;text-align:left}
 .palrow{align-items:flex-start}
 .palt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .palt .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .palsnip{
-  font-size:11.5px;color:var(--dim);line-height:1.45;
+  font-size:calc(11.5px * var(--fs,1));color:var(--dim);line-height:1.45;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
 }
 .palhint{
   flex:none;margin-left:auto;align-self:center;
-  font-family:var(--mono);font-size:10px;color:var(--faint);white-space:nowrap;
+  font-family:var(--mono);font-size:calc(10px * var(--fs,1));color:var(--faint);white-space:nowrap;
 }
 .palrow.on .palhint{color:var(--dim)}
 /* An index problem shows as a note, not a silent degrade. */
 .palnote{
-  font-size:11.5px;color:var(--gold);padding:6px 8px;margin-bottom:4px;
+  font-size:calc(11.5px * var(--fs,1));color:var(--gold);padding:6px 8px;margin-bottom:4px;
   border-left:2px solid var(--gold);background:var(--raise);border-radius:0 6px 6px 0;
 }
 
 /* port.py preview: the exact pack that will be sent, readable and bounded */
 .porttext{max-height:45vh;overflow:auto;white-space:pre-wrap;word-break:break-word;
-  font-size:12px;background:var(--bg2, rgba(127,127,127,.08));padding:8px;border-radius:6px}
+  font-size:calc(12px * var(--fs,1));background:var(--bg2, rgba(127,127,127,.08));padding:8px;border-radius:6px}
 
 /* A turn a script sent: same bubble, with a small mark. */
-.msg.user .viatag{font-family:var(--mono);font-size:10px;letter-spacing:.6px;
+.msg.user .viatag{font-family:var(--mono);font-size:calc(10px * var(--fs,1));letter-spacing:.6px;
   text-transform:uppercase;color:var(--faint);margin-right:8px}
 
 /* a message from another pane's agent: visibly NOT the operator's bubble
    (left-aligned, outlined, sender on its own line) */
 .msg.peer{border:1px dashed var(--line2);background:transparent;border-radius:8px;
   padding:8px 11px;margin:8px 0;max-width:92%}
-.msg.peer .peerfrom{font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;
+.msg.peer .peerfrom{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));letter-spacing:.5px;
   color:var(--dusk);margin-bottom:4px}
 .msg.peer .peerbody{white-space:pre-wrap;word-break:break-word}
-.msg.peer .peerclaim{font-family:var(--mono);font-size:10.5px;color:var(--ember);
+.msg.peer .peerclaim{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--ember);
   margin-top:6px;word-break:break-word}
 
 /* ask_human: an agent's open question. Gold like every needs-you signal, with
    a solid gold rule, never the human bubble's fill. */
 .qbanner{margin:6px 10px 0;padding:8px 10px;border:1px solid var(--gold);
   border-left-width:4px;border-radius:8px;background:transparent}
-.qbanner .qwho,.msg.question .qwho{font-family:var(--mono);font-size:10.5px;
+.qbanner .qwho,.msg.question .qwho{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));
   letter-spacing:.5px;color:var(--gold);margin-bottom:3px}
 .qbanner .qtext,.msg.question .qtext{white-space:pre-wrap;word-break:break-word;
   max-height:40vh;overflow:auto}
 .msg.question{border:1px solid var(--gold);border-left-width:4px;
   background:transparent;border-radius:8px;padding:8px 11px;margin:8px 0;max-width:92%}
-.rit .ask{font-size:11.5px;color:var(--gold);white-space:nowrap;overflow:hidden;
+.rit .ask{font-size:calc(11.5px * var(--fs,1));color:var(--gold);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis}
 /* the hub's loop pause: the same gold (it needs you) with a dashed rule, so
    it never reads as the agent's own question */
@@ -993,20 +1002,20 @@ dialog::backdrop{background:rgba(2,5,10,.68);backdrop-filter:blur(5px)}
 .newrow.tools{margin-bottom:16px}
 .newrow .new{flex:1;margin:0}
 .newquick{flex:none;width:36px;padding:0;border:1px solid color-mix(in srgb,var(--line2) 72%,transparent);
-  border-radius:10px;background:var(--raise);color:var(--faint);font-size:13px;box-shadow:var(--shadow-sm)}
+  border-radius:10px;background:var(--raise);color:var(--faint);font-size:calc(13px * var(--fs,1));box-shadow:var(--shadow-sm)}
 .newquick:hover{color:var(--ink);border-color:color-mix(in srgb,var(--dusk) 74%,var(--line));transform:translateY(-1px)}
 .dlg label.checkrow{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
 
 /* Rigs: one row per rig, one row per seat outcome. */
 .riglist,.rigout{display:flex;flex-direction:column;gap:6px;margin:8px 0}
-.rigrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.rigrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:calc(13px * var(--fs,1))}
 .rigrow .t{font-family:var(--mono)}
-.rigrow .pill{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;
+.rigrow .pill{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;
   letter-spacing:.7px;border:1px solid var(--line2);border-radius:999px;padding:1px 7px;color:var(--dim)}
 .rigrow.o-resumed .pill,.rigrow.o-fresh-primed .pill,.rigrow.o-started-fresh .pill{color:var(--sage)}
 .rigrow.o-rebuilt .pill{color:var(--gold)}
 .rigrow.bad{color:var(--rust)}
-.rigrow .rigwarn{color:var(--gold);font-size:12px}
+.rigrow .rigwarn{color:var(--gold);font-size:calc(12px * var(--fs,1))}
 .rigrow .rigwarn:empty{display:none}
 .rigrow.bad .pill{color:var(--rust);border-color:var(--rust)}
 .dlg label.inline{flex-direction:row;align-items:center;gap:6px}
@@ -1016,23 +1025,23 @@ dialog::backdrop{background:rgba(2,5,10,.68);backdrop-filter:blur(5px)}
 dialog#moddlg{max-width:none;width:min(880px,96vw)}
 .dlg.mod .hint{min-height:0}
 .modface{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.modbadge{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;
+.modbadge{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.7px;
   border:1px solid var(--line2);border-radius:999px;padding:1px 7px;color:var(--dim)}
 .modbadge.bad{color:var(--rust);border-color:var(--rust)}
 .modbadge.warn{color:var(--gold);border-color:var(--gold)}
 .modbadge.ok{color:var(--sage)}
 .modbody{max-height:min(640px,calc(100vh - 220px));max-height:min(640px,calc(100dvh - 220px));overflow:auto}
-.modview{display:flex;flex-direction:column;gap:12px;margin:8px 0;font-size:13px}
-.modline{font-size:12px;color:var(--faint)}
+.modview{display:flex;flex-direction:column;gap:12px;margin:8px 0;font-size:calc(13px * var(--fs,1))}
+.modline{font-size:calc(12px * var(--fs,1));color:var(--faint)}
 .modline.bad{color:var(--rust)}
 .modline.warn{color:var(--gold)}
 .modtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .modtile{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid var(--line);
   border-left:3px solid var(--line2);border-radius:8px;background:var(--raise);min-width:0}
-.modtile .modlabel,.modmeter .modlabel{font-size:11.5px;color:var(--dim)}
-.modtile .modvalue{font-size:16px;font-family:var(--mono);overflow-wrap:anywhere}
-.modtile .modnote,.modmeter .modnote{font-size:11.5px;color:var(--faint);overflow-wrap:anywhere}
-.modkind{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint)}
+.modtile .modlabel,.modmeter .modlabel{font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
+.modtile .modvalue{font-size:calc(16px * var(--fs,1));font-family:var(--mono);overflow-wrap:anywhere}
+.modtile .modnote,.modmeter .modnote{font-size:calc(11.5px * var(--fs,1));color:var(--faint);overflow-wrap:anywhere}
+.modkind{font-family:var(--mono);font-size:calc(10px * var(--fs,1));text-transform:uppercase;letter-spacing:.6px;color:var(--faint)}
 .modtile.ml-ok{border-left-color:var(--sage)}
 .modtile.ml-info{border-left-color:var(--line2)}
 .modtile.ml-warn{border-left-color:var(--gold)}
@@ -1045,10 +1054,10 @@ dialog#moddlg{max-width:none;width:min(880px,96vw)}
 .modmeter{display:flex;flex-direction:column;gap:3px}
 .modmeter .modbar{display:flex;align-items:center;gap:8px}
 .modmeter meter{flex:1;min-width:0;height:10px}
-.modmeter .modpct{font-family:var(--mono);font-size:12px}
+.modmeter .modpct{font-family:var(--mono);font-size:calc(12px * var(--fs,1))}
 .modtable{display:flex;flex-direction:column;gap:4px;overflow-x:auto}
-.modtable .modtitle{font-size:12px;color:var(--dim)}
-.modtable table{border-collapse:collapse;font-size:12.5px}
+.modtable .modtitle{font-size:calc(12px * var(--fs,1));color:var(--dim)}
+.modtable table{border-collapse:collapse;font-size:calc(12.5px * var(--fs,1))}
 .modtable th,.modtable td{text-align:left;padding:3px 10px 3px 0;border-bottom:1px solid var(--line);
   vertical-align:top;overflow-wrap:normal;word-break:normal}
 /* Words never split mid-letter; a table wider than the dialog scrolls sideways. */
@@ -1058,11 +1067,11 @@ dialog#moddlg{max-width:none;width:min(880px,96vw)}
 .modnote{margin:0;overflow-wrap:anywhere}
 .modlink{overflow-wrap:anywhere}
 a.modlink{color:var(--dusk)}
-.modunsupported{font-size:12px;color:var(--faint);font-style:italic}
+.modunsupported{font-size:calc(12px * var(--fs,1));color:var(--faint);font-style:italic}
 
 /* ── own branches (docs/worktree-review-plan.md §2.5) ───────────────────── */
 .wtrow{display:flex;flex-direction:column;gap:4px}
-.wtrow .wtcut{font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.wtrow .wtcut{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--faint)}
 .hint.err{color:var(--rust)}
 .ncard.wt{border-left-color:var(--sage)}
 .ncard.wt.due{border-left-color:var(--ember)}
@@ -1074,14 +1083,14 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
 .dlg.rev .hint{min-height:0}
 .revbanners{display:flex;flex-direction:column;gap:4px}
 .revbanner{margin:0;padding:6px 10px;border-left:3px solid var(--gold);background:var(--raise);
-  font-size:12px;color:var(--dim);border-radius:4px}
+  font-size:calc(12px * var(--fs,1));color:var(--dim);border-radius:4px}
 .revbanner.bad{border-left-color:var(--rust);color:var(--ink)}
 .revbody{display:grid;grid-template-columns:minmax(200px,280px) 1fr;gap:10px;flex:1;min-height:0}
 .revfiles{display:flex;flex-direction:column;gap:6px;min-height:0}
 .revlist{overflow:auto;min-height:0;display:flex;flex-direction:column}
 .rrow{display:flex;gap:6px;align-items:baseline;text-align:left;background:none;border:0;
   color:var(--ink);padding:3px 5px;border-radius:4px;cursor:pointer;font-family:var(--mono);
-  font-size:11.5px}
+  font-size:calc(11.5px * var(--fs,1))}
 .rrow:hover{background:var(--raise)}
 .rrow .rpath{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rnum{color:var(--faint);white-space:nowrap}
@@ -1089,7 +1098,7 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
 .rst.s-A{color:var(--sage)} .rst.s-D{color:var(--rust)} .rst.s-M{color:var(--gold)}
 .rst.s-R,.rst.s-C,.rst.s-T{color:var(--dusk)}
 .revdiff{overflow:auto;min-height:0;background:var(--ground);border:1px solid var(--line);
-  border-radius:6px;font-family:var(--mono);font-size:12px;line-height:1.45}
+  border-radius:6px;font-family:var(--mono);font-size:calc(12px * var(--fs,1));line-height:1.45}
 .rfile{border-bottom:1px solid var(--line)}
 .rfh{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:baseline;padding:6px 10px;
   background:var(--panel);border-bottom:1px solid var(--line)}
@@ -1103,16 +1112,16 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
 .rl.del{background:color-mix(in srgb, var(--rust) 9%, transparent)}
 .rl.add .lt{color:var(--sage)} .rl.del .lt{color:var(--rust)}
 .rl.nonl .lt{color:var(--faint);font-style:italic}
-.rl .cr{color:var(--faint);font-size:10px;margin-left:2px}
+.rl .cr{color:var(--faint);font-size:calc(10px * var(--fs,1));margin-left:2px}
 .rnote{padding:8px 10px;color:var(--faint);font-style:italic}
-.revchl{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px}
+.revchl{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:calc(12px * var(--fs,1))}
 .revchl summary{cursor:pointer;color:var(--ink)}
 .chlsum{color:var(--dim);margin-left:6px}
 .chlform{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .chlform .grow{flex:1;min-width:16em}
 .chlform textarea{width:100%;box-sizing:border-box}
 .chlout{max-height:24vh;overflow:auto;display:flex;flex-direction:column;gap:4px;padding:6px 0}
-.revtests{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px}
+.revtests{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:calc(12px * var(--fs,1))}
 .revtests .hint{margin:4px 0 0}
 .tstrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tstnote{flex:1;min-width:120px;color:var(--dim);overflow-wrap:anywhere}
@@ -1122,21 +1131,21 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
 .tstbadge.running,.tstbadge.queued{border-color:var(--gold)}
 .tstbadge.stale{opacity:.6}
 .tstlog{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin:6px 0 0;
-  padding:6px 8px;background:var(--raise);border-radius:4px;font-size:11.5px;color:var(--dim)}
+  padding:6px 8px;background:var(--raise);border-radius:4px;font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
 .chl{border-left:3px solid var(--dusk);padding:4px 8px;background:var(--raise);border-radius:4px}
 .chl.stale{opacity:.5}
 .chl.bad{border-left-color:var(--rust)}
 .chl .ch{color:var(--ink)}
-.chl .cu{color:var(--faint);font-size:11px}
-.chl pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font-size:11.5px;color:var(--dim)}
+.chl .cu{color:var(--faint);font-size:calc(11px * var(--fs,1))}
+.chl pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
 .rfind{margin:2px 10px 4px 8em;padding:3px 8px;border-left:3px solid var(--gold);
-  background:var(--raise);font-family:var(--sans, inherit);font-size:11.5px;color:var(--ink)}
+  background:var(--raise);font-family:var(--sans, inherit);font-size:calc(11.5px * var(--fs,1));color:var(--ink)}
 .rfind.high{border-left-color:var(--rust)}
 .rfind.stale{opacity:.5}
 .chl .warn{color:var(--ember)}
 .rfind .cu,.fnd .cu{color:var(--faint)}
 .revpub{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
-.revpub code{font-family:var(--mono);font-size:11.5px;color:var(--dim);padding-bottom:9px;
+.revpub code{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--dim);padding-bottom:9px;
   overflow-wrap:anywhere}
 #rev-done a{color:var(--ember)}
 .dlg.rev menu .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -1158,15 +1167,15 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
 .pmenu{position:fixed;z-index:80;min-width:228px;max-width:320px;padding:6px;
   background:color-mix(in srgb,var(--panel) 96%,transparent);border:1px solid var(--line2);
   border-radius:12px;box-shadow:var(--shadow-md);backdrop-filter:blur(24px) saturate(130%)}
-.pmenu .mh{font-size:12px;font-weight:650;color:var(--dim);padding:5px 10px 6px;
+.pmenu .mh{font-size:calc(12px * var(--fs,1));font-weight:650;color:var(--dim);padding:5px 10px 6px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pmenu .mi{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px 7px 8px;
-  border-radius:8px;text-align:left;font-size:12.5px;color:var(--ink)}
+  border-radius:8px;text-align:left;font-size:calc(12.5px * var(--fs,1));color:var(--ink)}
 .pmenu .mi:hover,.pmenu .mi:focus-visible{background:var(--raise);outline:none}
 .pmenu .mi.danger{color:var(--rust)}
-.pmenu .mi .chk{width:12px;flex:none;color:var(--sage);font-size:11px;text-align:center}
+.pmenu .mi .chk{width:12px;flex:none;color:var(--sage);font-size:calc(11px * var(--fs,1));text-align:center}
 .pmenu .mi .ml{flex:1}
-.pmenu .mi .mk{font-family:var(--mono);font-size:10.5px;color:var(--faint);
+.pmenu .mi .mk{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--faint);
   border:1px solid var(--line);border-radius:4px;padding:0 5px;line-height:16px}
 .pmenu .msep{height:1px;background:var(--line);margin:5px 6px}
 
@@ -1174,17 +1183,17 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
  * docs/ux-10x-plan.md Part A. */
 .ncard.q{border-left-color:var(--gold)}
 .ncard.q.hub{border-left-style:dashed}
-.ncard .qtext{white-space:pre-wrap;word-break:break-word;font-size:12.5px;color:var(--ink);
+.ncard .qtext{white-space:pre-wrap;word-break:break-word;font-size:calc(12.5px * var(--fs,1));color:var(--ink);
   margin:7px 0 2px;max-height:220px;overflow:auto}
 .needs .lab.rpaused{margin-top:12px}
-.needs .prow{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 8px;font-size:12.5px;
+.needs .prow{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 8px;font-size:calc(12.5px * var(--fs,1));
   color:var(--dim)}
 .needs .prow .pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   cursor:pointer}
 .needs .prow .pt:hover{color:var(--ink)}
 .solobar{grid-column:1/-1;display:flex;align-items:center;gap:8px}
 .grid.one:has(> .solobar){grid-template-rows:auto minmax(0,1fr)}
-#xf-text{font:inherit;font-size:12.5px;min-height:96px;resize:vertical;background:var(--ground);
+#xf-text{font:inherit;font-size:calc(12.5px * var(--fs,1));min-height:96px;resize:vertical;background:var(--ground);
   color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 #xf-text:focus{outline:none;border-color:var(--ember)}
 @media(max-width:820px){
@@ -1200,14 +1209,14 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
  * tile per pane, the state dot and pending badge on the tile. */
 .brandname{flex:1;min-width:0;white-space:nowrap;overflow:hidden}
 .lfold{flex:none;width:22px;height:22px;padding:0;border-radius:6px;color:var(--faint);
-  font-size:15px;line-height:1}
+  font-size:calc(15px * var(--fs,1));line-height:1}
 .lfold:hover{color:var(--ink);background:var(--raise)}
 .rit .ini{display:none}
-.rit .flag{flex:none;font-family:var(--mono);font-size:10px;color:var(--faint);white-space:nowrap}
+.rit .flag{flex:none;font-family:var(--mono);font-size:calc(10px * var(--fs,1));color:var(--faint);white-space:nowrap}
 .rit .flag.warn{color:var(--gold)}
 .rit .flag.quiet{color:var(--gold)}
 /* The now-line: what a working pane is doing, one muted line under the title. */
-.rit .now{font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;
+.rit .now{font-size:calc(11px * var(--fs,1));color:var(--faint);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;font-family:var(--mono)}
 .rit .flag.ctxf.unk{opacity:.6}
 .roster > .rit:first-child{margin-top:2px}
@@ -1234,11 +1243,11 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
   .app.lshut .rit .flag{display:none}
   .app.lshut .rit .ini{display:flex;align-items:center;justify-content:center;width:28px;height:28px;
     border-radius:8px;border:1px solid var(--hairline);background:var(--raise);color:var(--dim);
-    font-size:12px;font-weight:650;text-transform:uppercase}
+    font-size:calc(12px * var(--fs,1));font-weight:650;text-transform:uppercase}
   .app.lshut .rit.on .ini{border-color:var(--line2);color:var(--ink)}
   .app.lshut .rit .dot{position:absolute;right:2px;bottom:2px;
     box-shadow:0 0 0 2px var(--panel)}
-  .app.lshut .rit .badge{position:absolute;top:-2px;right:-3px;padding:0 4px;font-size:9.5px}
+  .app.lshut .rit .badge{position:absolute;top:-2px;right:-3px;padding:0 4px;font-size:calc(9.5px * var(--fs,1))}
   .app.lshut .foot{flex-direction:column;gap:8px;padding:10px 0}
   .app.lshut .setbtn{padding:4px 7px}
   .app.lshut .conn{font-size:0;width:7px;height:7px;border-radius:50%;background:var(--faint)}
@@ -1256,12 +1265,12 @@ dialog#scheddlg{max-width:none;width:min(760px,96vw)}
 .schedrow{display:flex;align-items:center;gap:12px;padding:9px 2px;border-top:1px solid var(--line)}
 .schedrow:first-child{border-top:0}
 .schedrow .txt{flex:1;min-width:0}
-.schedrow .t{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.schedrow .s{font-size:11.5px;color:var(--dim);overflow-wrap:anywhere}
-.schedrow .s.dim{color:var(--faint);font-family:var(--mono);font-size:10.5px}
+.schedrow .t{font-size:calc(13px * var(--fs,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schedrow .s{font-size:calc(11.5px * var(--fs,1));color:var(--dim);overflow-wrap:anywhere}
+.schedrow .s.dim{color:var(--faint);font-family:var(--mono);font-size:calc(10.5px * var(--fs,1))}
 .schedrow.off .t{color:var(--dim)}
 .schedrow.bad .s{color:var(--rust)}
-.schedrow .pill{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;
+.schedrow .pill{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.7px;
   border:1px solid var(--rust);border-radius:999px;padding:1px 7px;color:var(--rust);flex:none}
 .schedrow .btn{flex:none}
 .dlg label.schedsw{flex-direction:row;align-items:center;gap:6px;cursor:pointer;flex:none;min-width:64px}
@@ -1274,7 +1283,7 @@ dialog#scheddlg{max-width:none;width:min(760px,96vw)}
 .schedsw input:checked + .knob{background:var(--sage)}
 .schedsw input:checked + .knob::after{transform:translateX(13px)}
 .schedsw input:focus-visible + .knob{outline:2px solid var(--dusk);outline-offset:2px}
-.schedsw .swtxt{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--dim)}
+.schedsw .swtxt{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.7px;color:var(--dim)}
 .rit.off .t{color:var(--faint)}
 .schedlist .lab{padding:12px 2px 4px}
 .schedlist .lab:first-child{padding-top:0}
@@ -1284,10 +1293,10 @@ dialog#scheddlg{max-width:none;width:min(760px,96vw)}
 /* Hub links: rosters of paired hubs, an inbox, one pane's detail. */
 dialog#hubdlg{max-width:none;width:min(880px,96vw)}
 .hubs .hubpeer{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
-.hubs .hubpeer h3{font-size:13px;margin:0 0 4px;font-family:var(--mono)}
-.hubs .hubpeer .stale{color:var(--gold);font-size:12px}
+.hubs .hubpeer h3{font-size:calc(13px * var(--fs,1));margin:0 0 4px;font-family:var(--mono)}
+.hubs .hubpeer .stale{color:var(--gold);font-size:calc(12px * var(--fs,1))}
 .hubdetail{border:1px solid var(--line);border-radius:8px;padding:8px;max-height:46vh;overflow:auto}
-.hubdetail pre{white-space:pre-wrap;font-family:var(--mono);font-size:12px;margin:4px 0}
+.hubdetail pre{white-space:pre-wrap;font-family:var(--mono);font-size:calc(12px * var(--fs,1));margin:4px 0}
 .hubdetail .ask{color:var(--dim)}
 
 /* Agents (app.js agentStrip / renderAgents): the savvy-flow progress strip above
@@ -1295,7 +1304,7 @@ dialog#hubdlg{max-width:none;width:min(880px,96vw)}
    savvy-progress mod's; status colours are the theme's. */
 .agslot:empty{display:none}
 .agstrip{display:flex;align-items:center;gap:8px;padding:5px 8px 5px 12px;
-  border-top:1px solid var(--line);background:var(--raise);font-size:12.5px;min-width:0}
+  border-top:1px solid var(--line);background:var(--raise);font-size:calc(12.5px * var(--fs,1));min-width:0}
 .agstrip .agdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ember)}
 .agstrip.fin .agdot{background:var(--sage)}
 .agstrip .agtitle{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;
@@ -1311,26 +1320,26 @@ dialog#hubdlg{max-width:none;width:min(880px,96vw)}
 .agbar .agtick{position:absolute;top:4px;bottom:4px;width:1.5px;margin-left:-.75px;
   border-radius:1px;background:var(--line2)}
 .agbar .agpill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--ink);
+  font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));font-weight:600;color:var(--ink);
   white-space:nowrap;text-shadow:0 0 3px var(--panel),0 0 2px var(--panel)}
 .agstrip .agpct{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--dim);
-  font-size:12px;min-width:3.2em;text-align:right}
+  font-size:calc(12px * var(--fs,1));min-width:3.2em;text-align:right}
 .agstrip button{font:inherit;background:none;border:1px solid var(--line2);color:var(--dim);
   border-radius:999px;padding:1px 9px;cursor:pointer;white-space:nowrap}
 .agstrip button:hover{color:var(--ink);border-color:var(--ink)}
 .agstrip .agbtn.live{color:var(--dusk);border-color:var(--dusk)}
-.agstrip .agx{border:none;padding:0 4px;font-size:15px;line-height:1}
+.agstrip .agx{border:none;padding:0 4px;font-size:calc(15px * var(--fs,1));line-height:1}
 @media (prefers-reduced-motion:reduce){.agbar .agrun,.agbar .agfill{transition:none}}
 
 dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 .dlg.agents .hint{min-height:0}
-.agbody{display:flex;flex-direction:column;gap:6px;margin:6px 0;font-size:13px}
+.agbody{display:flex;flex-direction:column;gap:6px;margin:6px 0;font-size:calc(13px * var(--fs,1))}
 .agtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:4px}
 .agtile{display:flex;flex-direction:column;gap:2px;padding:7px 10px;border:1px solid var(--line);
   border-radius:8px;background:var(--raise)}
-.agtile .k{font-size:11.5px;color:var(--dim)}
-.agtile .v{font-family:var(--mono);font-size:15px}
-.agsec{margin-top:8px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--faint)}
+.agtile .k{font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
+.agtile .v{font-family:var(--mono);font-size:calc(15px * var(--fs,1))}
+.agsec{margin-top:8px;font-size:calc(11px * var(--fs,1));text-transform:uppercase;letter-spacing:.7px;color:var(--faint)}
 .agrow{--tier:var(--line2);display:flex;align-items:flex-start;gap:9px;padding:7px 10px;
   border:1px solid var(--line);border-left:3px solid var(--tier);border-radius:8px;background:var(--raise)}
 .agrow.t-fable{--tier:#7F77DD}.agrow.t-heavy{--tier:#D85A30}.agrow.t-careful{--tier:#BA7517}
@@ -1343,36 +1352,36 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 .agmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .agname{display:flex;gap:6px;align-items:baseline;min-width:0}
 .agdesc{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.agbadge{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.6px;
+.agbadge{font-family:var(--mono);font-size:calc(10px * var(--fs,1));text-transform:uppercase;letter-spacing:.6px;
   border:1px solid var(--line2);border-radius:999px;padding:0 6px;color:var(--faint);flex:none}
-.agfacts{font-size:11.5px;color:var(--dim)}
-.agnote{font-size:11.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agfacts{font-size:calc(11.5px * var(--fs,1));color:var(--dim)}
+.agnote{font-size:calc(11.5px * var(--fs,1));color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agside{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;min-width:70px}
 .agmini{position:relative;width:70px;height:5px;border-radius:3px;background:var(--panel);overflow:hidden}
 .agmini .agfill{position:absolute;inset:0 auto 0 0;background:var(--tier)}
 .agrow.t-other .agmini .agfill{background:var(--dusk)}
-.agsteps,.agtime{font-family:var(--mono);font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.agsteps,.agtime{font-family:var(--mono);font-size:calc(11px * var(--fs,1));color:var(--faint);font-variant-numeric:tabular-nums}
 
 /* Task-first New: the task leads; settings fold behind a line that names them. */
 #f-task{width:100%;min-height:64px;resize:vertical}
-#f-cfg > summary{cursor:pointer;color:var(--dim);font-size:12px;padding:4px 0;
+#f-cfg > summary{cursor:pointer;color:var(--dim);font-size:calc(12px * var(--fs,1));padding:4px 0;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #f-cfg[open] > summary{color:var(--faint)}
 /* The pinned goal under a pane's title: one quiet line, full text on hover. */
-.ph .goal{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;
+.ph .goal{font-size:calc(11.5px * var(--fs,1));color:var(--dim);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;padding:1px 0 2px}
 
 /* Next up: messages typed ahead of the running turn, above the composer. */
 .nextup{border-top:1px solid var(--line);background:var(--raise);padding:6px 9px 4px;
-  font-size:12px;max-height:9.5em;overflow-y:auto}
-.nextup .nuh{font-family:var(--mono);font-size:10px;letter-spacing:.6px;text-transform:uppercase;
+  font-size:calc(12px * var(--fs,1));max-height:9.5em;overflow-y:auto}
+.nextup .nuh{font-family:var(--mono);font-size:calc(10px * var(--fs,1));letter-spacing:.6px;text-transform:uppercase;
   color:var(--faint);margin-bottom:3px}
 .nextup .nurow{display:flex;align-items:center;gap:6px;min-height:26px}
 .nextup .nun{color:var(--faint);font-family:var(--mono);flex:none}
 .nextup .nut{flex:1;min-width:0;color:var(--dusk);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nextup .nued,.nextup .nurm{flex:none;padding:1px 8px;font-size:11px;min-height:22px}
+.nextup .nued,.nextup .nurm{flex:none;padding:1px 8px;font-size:calc(11px * var(--fs,1));min-height:22px}
 .nextup .nurm:hover{color:var(--rust);border-color:var(--rust)}
-.nextup .nutag{flex:none;color:var(--faint);font-size:11px}
+.nextup .nutag{flex:none;color:var(--faint);font-size:calc(11px * var(--fs,1))}
 .msg.user.withdrawn{opacity:.55;text-decoration:line-through;text-decoration-color:var(--faint)}
 .msg.user.withdrawn .viatag{text-decoration:none;display:inline-block}
 @media (pointer:coarse){.nextup .nued,.nextup .nurm{min-height:44px;min-width:44px}}
@@ -1380,7 +1389,7 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 /* reply from the card (build item 7) */
 .ncard .rreply{margin-top:7px}
 .ncard .rrow{display:flex;gap:5px;align-items:flex-end}
-.ncard .rreply textarea{flex:1;min-width:0;resize:vertical;max-height:9em;font-family:var(--sans);font-size:12.5px;
+.ncard .rreply textarea{flex:1;min-width:0;resize:vertical;max-height:9em;font-family:var(--sans);font-size:calc(12.5px * var(--fs,1));
   background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 7px}
 .ncard .rreply textarea:focus{outline:none;border-color:var(--ember)}
 .ncard .rmoved{color:var(--ember);margin-bottom:4px}
@@ -1392,13 +1401,13 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 .shelfchip{opacity:.85}
 .shelfchip.d-paused .d{background:transparent;border:1px solid var(--line2)}
 .shelfchip.d-idle .d{background:var(--line2)}
-.shelfchip .sa{font-family:var(--mono);font-size:10.5px;color:var(--faint);flex:none}
+.shelfchip .sa{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--faint);flex:none}
 .shelfbar .fbtn{flex:none;height:32px;white-space:nowrap}
 .grid.one:has(> .minbar + .minbar){grid-template-rows:auto auto minmax(0,1fr)}
 
 /* the question once: while its transcript bubble is on screen the banner is one line */
 .qbanner .qjump{display:none;background:none;border:0;padding:0;font-family:var(--mono);
-  font-size:10.5px;letter-spacing:.5px;color:var(--gold);cursor:pointer;text-align:left}
+  font-size:calc(10.5px * var(--fs,1));letter-spacing:.5px;color:var(--gold);cursor:pointer;text-align:left}
 .askslot.inview .qbanner{padding:4px 10px}
 .askslot.inview .qbanner .qwho,.askslot.inview .qbanner .qtext{display:none}
 .askslot.inview .qbanner .qjump{display:block}
@@ -1415,15 +1424,15 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 .composer .shot{position:relative;display:inline-block}
 .composer .shot img{height:52px;max-width:120px;border-radius:6px;border:1px solid var(--line2);object-fit:cover;display:block}
 .composer .shotx{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;
-  border:1px solid var(--line2);background:var(--raise);color:var(--ink);font-size:11px;line-height:1;padding:0;cursor:pointer}
+  border:1px solid var(--line2);background:var(--raise);color:var(--ink);font-size:calc(11px * var(--fs,1));line-height:1;padding:0;cursor:pointer}
 @media (pointer:coarse){.composer .shotx{width:32px;height:32px;top:-10px;right:-10px}}
 .msg.user .shotrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .msg.user .shotrow img{height:72px;max-width:160px;border-radius:6px;object-fit:cover;display:block}
 
 /* Ask a panel */
 #pandlg fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0;display:flex;flex-wrap:wrap;gap:4px 14px}
-#pandlg legend{font-family:var(--mono);font-size:10.5px;color:var(--faint);padding:0 4px}
-#pandlg label.chk{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:13px;margin:0}
+#pandlg legend{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));color:var(--faint);padding:0 4px}
+#pandlg label.chk{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:calc(13px * var(--fs,1));margin:0}
 #pandlg label.chk input{width:auto;margin:0}
 #pan-err{color:var(--rust)}
 
@@ -1431,10 +1440,10 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 #chgdlg .dlg{max-width:min(1100px,94vw)}
 #chg-list{max-height:62vh;overflow:auto}
 .chgf{border-top:1px solid var(--line);padding:4px 0}
-.chgf summary{cursor:pointer;font-size:12.5px}
-.chgst{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--faint)}
+.chgf summary{cursor:pointer;font-size:calc(12.5px * var(--fs,1))}
+.chgst{font-family:var(--mono);font-size:calc(10.5px * var(--fs,1));text-transform:uppercase;letter-spacing:.5px;color:var(--faint)}
 .chgst.st-A{color:var(--sage)} .chgst.st-D{color:var(--rust)}
-.chgpatch{font-family:var(--mono);font-size:11.5px;line-height:1.45;overflow:auto;margin:6px 0;padding:6px 8px;
+.chgpatch{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));line-height:1.45;overflow:auto;margin:6px 0;padding:6px 8px;
   background:var(--ground);border-radius:6px;white-space:pre}
 .chgpatch .padd{color:var(--sage)} .chgpatch .pdel{color:var(--rust)}
 .chgpatch .phunk{color:var(--dusk)} .chgpatch .pfile{color:var(--faint)}
@@ -1442,15 +1451,15 @@ dialog#agentsdlg{max-width:none;width:min(720px,96vw)}
 /* Dictate (dictate.py): the composer's 🎙. `.on` is the page's best guess
    that the device's tool is listening; the tool's own indicator is the truth. */
 .composer .dictate{padding:0 10px;border:1px solid var(--line2);border-radius:9px;background:var(--panel);
-  cursor:pointer;font-size:15px;line-height:1}
+  cursor:pointer;font-size:calc(15px * var(--fs,1));line-height:1}
 .composer .dictate:hover{border-color:var(--ember)}
 .composer .dictate.on{background:#c0392b;border-color:#c0392b}
 
 /* A destructive button armed by its first click (app.js armOrAct): it says
    what the second click does, in the colour of a loss. */
 .x.close.armed,.rit .a.armed{width:auto;padding:0 6px;color:var(--rust);
-  border-color:var(--rust);font-size:11px;opacity:1}
+  border-color:var(--rust);font-size:calc(11px * var(--fs,1));opacity:1}
 
 /* A changed test in the review list (app.js isTestPath). */
-.rrow .rtest{font-family:var(--mono);font-size:10px;color:var(--gold);border:1px solid var(--gold);
+.rrow .rtest{font-family:var(--mono);font-size:calc(10px * var(--fs,1));color:var(--gold);border:1px solid var(--gold);
   border-radius:5px;padding:0 4px;margin-left:6px;flex:none}

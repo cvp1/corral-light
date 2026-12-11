@@ -62,6 +62,31 @@ function applyTheme(name) {
     if (mark) paintThemeMark(mark, meta[1]);
   }
 }
+/* Text size: one multiplier (--fs) that every font-size in style.css scales
+ * by, so text grows without zooming padding, borders or pane widths. Steps,
+ * not a free number: a saved value outside them falls back to 100%. */
+const TEXT_SIZES = [0.9, 1, 1.1, 1.2, 1.3, 1.45];
+function textSizeStep(cur, dir) {
+  const i = TEXT_SIZES.indexOf(cur);
+  const at = i < 0 ? TEXT_SIZES.indexOf(1) : i;
+  return TEXT_SIZES[Math.max(0, Math.min(TEXT_SIZES.length - 1, at + dir))];
+}
+function applyTextSize(v) {
+  v = TEXT_SIZES.includes(Number(v)) ? Number(v) : 1;
+  document.documentElement.style.setProperty('--fs', String(v));
+  if (v === 1) localStorage.removeItem('corral.textSize');
+  else localStorage.setItem('corral.textSize', String(v));
+  const pct = document.querySelector('#themes .textsize-pct');
+  if (pct) pct.textContent = `${Math.round(v * 100)}%`;
+  const dn = document.querySelector('#themes .textsize-dn');
+  const up = document.querySelector('#themes .textsize-up');
+  if (dn) dn.disabled = v === TEXT_SIZES[0];
+  if (up) up.disabled = v === TEXT_SIZES[TEXT_SIZES.length - 1];
+  return v;
+}
+function currentTextSize() {
+  return Number(localStorage.getItem('corral.textSize')) || 1;
+}
 function paintThemeMark(mark, colors) {
   mark.innerHTML = '';
   for (const color of colors) {
@@ -84,6 +109,20 @@ function wireThemes() {
   const menu = document.createElement('div');
   menu.className = 'theme-menu hide'; menu.setAttribute('role', 'listbox');
   menu.setAttribute('aria-label', 'Color palette');
+  const sizeRow = document.createElement('div');
+  sizeRow.className = 'textsize'; sizeRow.setAttribute('role', 'group');
+  sizeRow.setAttribute('aria-label', 'Text size');
+  const dn = document.createElement('button'); dn.type = 'button';
+  dn.className = 'textsize-dn'; dn.textContent = 'A−';
+  dn.setAttribute('aria-label', 'Smaller text'); dn.title = 'Smaller text';
+  const up = document.createElement('button'); up.type = 'button';
+  up.className = 'textsize-up'; up.textContent = 'A+';
+  up.setAttribute('aria-label', 'Larger text'); up.title = 'Larger text';
+  dn.onclick = () => applyTextSize(textSizeStep(currentTextSize(), -1));
+  up.onclick = () => applyTextSize(textSizeStep(currentTextSize(), 1));
+  sizeRow.append(el('span', 'textsize-lab', 'Text size'), dn,
+                 el('span', 'textsize-pct', ''), up);
+  menu.appendChild(sizeRow);
   for (const [name, colors, label, note] of THEMES) {
     const b = document.createElement('button');
     // `data-theme` belongs only on <html>: here it would apply the full theme
@@ -127,9 +166,11 @@ function wireThemes() {
   };
   box.append(trigger, menu);
   applyTheme(cur);
+  applyTextSize(currentTextSize());
 }
 // Default theme is 'ink'; a saved preference always wins.
 applyTheme(localStorage.getItem('corral.theme') || 'ink');
+applyTextSize(currentTextSize());
 
 /* ── toast ───────────────────────────────────────────────────────────── */
 let toastT;
