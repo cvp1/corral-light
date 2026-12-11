@@ -26,7 +26,8 @@ STATE = Path(os.environ.get("CORRAL_LIGHT_STATE",
 
 # Which vendor a lane carries a transcript to; shown in the preview, not enforced.
 LANE_VENDOR = {"claude": "Anthropic", "codex": "OpenAI", "grok": "xAI",
-               "gemini": "Google", "ollama": "this machine (local Ollama)"}
+               "gemini": "Google", "ollama": "this machine (local Ollama)",
+               "codex-local": "this machine (local model server)"}
 
 
 def vendor_of(agent):

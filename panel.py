@@ -88,7 +88,8 @@ PANELS_CONFIG = Path(os.environ.get("CORRAL_PANELS_CONFIG")
 
 # Lanes that can be told to be read-only on the wire (sessions.REVIEWER_CONFIG
 # is the authority; this is the fallback when the hub has none).
-READ_ONLY_CONFIG = {"codex": {"mode": "read-only"}}
+READ_ONLY_CONFIG = {"codex": {"mode": "read-only"},
+                    "codex-local": {"mode": "read-only"}}
 
 # The shape is shown indented, not fenced: the LAST fenced json block in an
 # answer is what gets parsed, and an agent that quotes these instructions

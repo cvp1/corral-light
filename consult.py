@@ -60,7 +60,9 @@ HANDSHAKE_S = 200               # /api/session/new blocks on the ACP handshake (
 # Friendly lane names -> lane keys the hub knows.
 LANE_ALIASES = {"gpt": "codex", "chatgpt": "codex", "openai": "codex",
                 "antigravity": "gemini", "google": "gemini",
-                "xai": "grok", "claude-code": "claude"}
+                "xai": "grok", "claude-code": "claude",
+                "local": "codex-local", "lmstudio": "codex-local",
+                "local-chat": "ollama"}
 
 
 class ConsultError(Exception):

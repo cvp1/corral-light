@@ -984,6 +984,8 @@ Diagnostic output includes command names, configuration details, environment var
 | `CORRAL_LIGHT_STATE` | `~/.local/share/corral-light` | Saved conversations, history, and session security data. |
 | `CORRAL_OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama server address. |
 | `CORRAL_OLLAMA_API` | `ollama` | Local lane dialect: `ollama` (native API) or `openai` (OpenAI-compatible `/v1` API, e.g. LM Studio at `http://127.0.0.1:1234`). |
+| `CORRAL_OLLAMA_MODEL` | none | The local model's id. With `CORRAL_OLLAMA_API=openai` it also turns on **Local agent (Codex on the local model)**: Codex's tools and permission cards running on that local server, with no login and no traffic off the machine. `corral-light consult ask --lane local` opens it; `--lane local-chat` opens the chat-only lane. |
+| `CORRAL_CODEX_LOCAL_HOME` | `~/.config/corral-light/codex-local-home` | The local agent's Codex home; its `config.toml` is rewritten on every start. |
 | `CORRAL_CLAUDE_ADAPTER` | `spike/node_modules/.bin/claude-agent-acp` | Claude adapter location. |
 | `CORRAL_CONTENT_CONFIG` | `~/.config/corral-light/content.json` | Directories searched by `⌘K`. |
 | `CORRAL_NODE_BIN` | An available Node.js installation | Optional Node.js path override. |

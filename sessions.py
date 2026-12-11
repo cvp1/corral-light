@@ -179,7 +179,8 @@ ANSWER_VIAS = ("wall", "terminal", "script", "hub")
 # A reviewer's lane at its most read-only (vendor-enforced, set and read back
 # on every start and resume). Claude and Grok get the same from posture
 # "strict"; the sandbox is the layer under all of them.
-REVIEWER_CONFIG = {"codex": {"mode": "read-only"}, "gemini": {"mode": "default"}}
+REVIEWER_CONFIG = {"codex": {"mode": "read-only"}, "codex-local": {"mode": "read-only"},
+                   "gemini": {"mode": "default"}}
 
 
 def review_login_refusal(lane, label, min_s):
@@ -398,6 +399,19 @@ NATIVE_ANTIGRAVITY_HELPER = NATIVE_ANTIGRAVITY_BIN.with_name("localharness_exter
 # --- Catalog probes: a lane's model list WITHOUT starting a pane ------------
 # Seeds the new-pane dialog's model list from the lane's own catalog;
 # a pane's real session/new still overwrites it.
+def _local_catalog():
+    """(values, default) for the local agent lane: the probe's model list cut
+    to what the local server offers. None when nothing is left."""
+    r = __import__("lane_probe").catalog_probe("codex-local")
+    if not r:
+        return None
+    allowed = set(local_models())
+    values = [v for v in r[0] if v in allowed]
+    if not values:
+        return None
+    return (values, r[1] if r[1] in values else values[0])
+
+
 def _probe_ollama():
     """(values, default) for the local Ollama lane, or None. Never raises."""
     try:
@@ -437,6 +451,23 @@ AGENTS = {
         # The model list is OpenAI's server catalog: probe it, so a new release
         # (gpt-6.2-*, 2026-11-18) reaches the dialog without a pane opening first.
         "catalog_probe": lambda: __import__("lane_probe").catalog_probe("codex"),
+        "probe_config": lambda a: __import__("lane_probe").full_config(a),
+    },
+    "codex-local": {
+        # Codex's agent (tools, sandbox, permission cards) on this host's own
+        # OpenAI-compatible model server: the fallback when no vendor lane is
+        # live. No login; the launcher writes a provider config naming only
+        # CORRAL_OLLAMA_URL, so the prompt never leaves the machine.
+        "label": "Local agent (Codex on the local model)",
+        "argv": [sys.executable, str(ROOT / "codex_launcher.py"), "--local"],
+        "requires": (str(ROOT / "codex_launcher.py"),),
+        "posture_via_config_dir": False,
+        "tools": True,
+        "needs": ("needs an OpenAI-compatible local server (LM Studio) — "
+                  "CORRAL_OLLAMA_API=openai, CORRAL_OLLAMA_URL, CORRAL_OLLAMA_MODEL"),
+        # Only the local server's models in the picker, never OpenAI's presets.
+        "models_only": lambda: local_models(),
+        "catalog_probe": lambda: _local_catalog(),
         "probe_config": lambda a: __import__("lane_probe").full_config(a),
     },
     "grok": {
@@ -923,7 +954,7 @@ def _skill_commands(agent):
 AGENT_GROUPS = {
     "agents": {
         "label": "Agents",
-        "keys": ("claude", "codex", "grok", "gemini", "ollama"),
+        "keys": ("claude", "codex", "grok", "gemini", "codex-local", "ollama"),
         "hint": "one conversation, one process, one transcript",
     },
     "ssh": {
@@ -1026,6 +1057,15 @@ def available_agents():
             out.append({"key": key, "label": spec["label"],
                         "available": reason is None, "why": reason or "",
                         # Same answer a live pane gives (argv lanes realize a posture).
+                        "postureEnforced": posture_enforceable(spec),
+                        "tools": bool(spec.get("tools"))})
+            continue
+        # codex-local: adapter present AND the local server offers the model.
+        if key == "codex-local":
+            from codex_launcher import local_unavailable_reason
+            reason = local_unavailable_reason()
+            out.append({"key": key, "label": spec["label"],
+                        "available": reason is None, "why": reason or "",
                         "postureEnforced": posture_enforceable(spec),
                         "tools": bool(spec.get("tools"))})
             continue
@@ -1216,6 +1256,36 @@ def _version_key(model_id):
     return tuple(int(n) for n in re.findall(r"\d+", model_id))
 
 
+def local_models():
+    """Model ids the local server offers, plus the configured one. Codex lists
+    OpenAI's cloud presets beside the local model; picking one on the local
+    lane would only fail, so the lane shows these alone."""
+    out = []
+    try:
+        import ollama_acp
+        out = list(ollama_acp.list_models())
+    except Exception:                           # noqa: BLE001 — never a blocker
+        pass
+    want = (os.environ.get("CORRAL_OLLAMA_MODEL") or "").strip()
+    if want and want not in out:
+        out.insert(0, want)
+    return out
+
+
+def filter_model_options(config_options, allowed):
+    """configOptions with the model choice cut to `allowed` (ACP shape, raw)."""
+    allowed = set(allowed or ())
+    if not allowed:
+        return config_options
+    out = []
+    for co in config_options:
+        if isinstance(co, dict) and co.get("id") == "model":
+            co = dict(co, options=[o for o in (co.get("options") or [])
+                                   if isinstance(o, dict) and o.get("value") in allowed])
+        out.append(co)
+    return out
+
+
 def resolve_model_intent(offered, intent):
     """Pick the offered model id that best satisfies a lane's model intent, or None.
 
@@ -1243,6 +1313,14 @@ def resolve_model_intent(offered, intent):
 
 class Pane(_core.PaneBase):
     """One conversation: an agent process + its event history."""
+
+    def _absorb_config(self, options):
+        # A lane with `models_only` (the local agent) keeps the model choice to
+        # what it can actually run; set_config then refuses anything else.
+        only = (AGENTS.get(self.agent) or {}).get("models_only")
+        if only:
+            options = filter_model_options(options, only())
+        return super()._absorb_config(options)
 
     # worktree_id: the registry entry (worktrees.py) this pane owns, or None.
     # review_at_end: in-tree edits are allowed once by the hub and the grant moves
