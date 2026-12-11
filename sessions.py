@@ -513,8 +513,12 @@ AGENTS = {
         "tools": False,
         # No mcpServers support: can receive peer messages but not send them.
         "mcp": False,
-        "needs": "answers from the local Ollama — no key, works offline; "
-                 "chat only, no tools and no permission rail",
+        "needs": ("answers from the local "
+                  + ("OpenAI-compatible server"
+                     if os.environ.get("CORRAL_OLLAMA_API", "").strip().lower() == "openai"
+                     else "Ollama")
+                  + " — no key, works offline; "
+                  "chat only, no tools and no permission rail"),
         "catalog_probe": lambda: _probe_ollama(),
     },
 }
