@@ -4,6 +4,13 @@
 Launches @agentclientprotocol/codex-acp over OpenAI's codex app-server, with
 a dedicated CODEX_HOME so no ambient ~/.codex config is inherited. Auth stays
 in the CLI's own state (`codex login`); no key enters argv, env, or logs.
+
+`--local` runs the same adapter against the host's own OpenAI-compatible model
+server (LM Studio, llama.cpp server, vLLM) instead of OpenAI: a separate
+CODEX_HOME whose config.toml this launcher writes on every start, naming only
+CORRAL_OLLAMA_URL as the provider. No login, nothing leaves the machine, and
+the tools and permission rail are Codex's own, so the local model gets the
+same approval cards as every other agent lane.
 """
 from __future__ import annotations
 
@@ -26,6 +33,94 @@ NODE_BIN = _NODE_BIN if _NODE_BIN.is_dir() else None
 # Workspace-write, network off; escalations become ACP permission requests.
 # Override: CORRAL_CODEX_MODE.
 DEFAULT_MODE = "agent"
+
+# ── --local: Codex on this host's own model server ────────────────────────
+LOCAL_CODEX_HOME = Path(os.environ.get(
+    "CORRAL_CODEX_LOCAL_HOME",
+    str(Path.home() / ".config/corral-light/codex-local-home")))
+LOCAL_PROVIDER_ID = "corral_local"
+
+
+def local_settings(env=None) -> dict:
+    """{"url", "model", "api"} for the local server, from the local lane's env."""
+    env = os.environ if env is None else env
+    return {"url": (env.get("CORRAL_OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/"),
+            "model": (env.get("CORRAL_OLLAMA_MODEL") or "").strip(),
+            "api": (env.get("CORRAL_OLLAMA_API") or "ollama").strip().lower()}
+
+
+def _toml_str(v: str) -> str:
+    """A TOML basic string: backslash, quote and every control character
+    escaped, so no value can end the line and start a key of its own."""
+    out = []
+    for ch in v:
+        if ch in ('"', "\\"):
+            out.append("\\" + ch)
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(f"\\u{ord(ch):04X}")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def local_config_toml(url: str, model: str, context: int | None = None) -> str:
+    """The whole config.toml for the local home. Written, never merged: an
+    edit there cannot point the lane at another provider."""
+    lines = [
+        "# Written by codex_launcher.py --local on every start; edits are lost.",
+        f"model = {_toml_str(model)}",
+        f"model_provider = {_toml_str(LOCAL_PROVIDER_ID)}",
+    ]
+    if context:
+        lines.append(f"model_context_window = {int(context)}")
+    lines += [
+        "",
+        f"[model_providers.{LOCAL_PROVIDER_ID}]",
+        'name = "Local model server"',
+        f"base_url = {_toml_str(url + '/v1')}",
+        'wire_api = "responses"',
+        "requires_openai_auth = false",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def local_context_window(url: str, model: str, timeout: float = 3) -> int | None:
+    """The loaded context length LM Studio reports (/api/v0/models/<id>), or
+    None. Without it Codex falls back to a small default and compacts early."""
+    import json
+    import urllib.parse
+    import urllib.request
+    try:
+        with urllib.request.urlopen(
+                f"{url}/api/v0/models/{urllib.parse.quote(model, safe='')}",
+                timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        n = d.get("loaded_context_length") or d.get("max_context_length")
+        return int(n) if isinstance(n, int) and 2048 <= n <= 10_000_000 else None
+    except Exception:
+        return None
+
+
+def local_unavailable_reason() -> str | None:
+    """Why the local Codex lane cannot open right now, or None if it can."""
+    if not resolve_adapter():
+        return (f"codex-acp adapter not installed at {DEFAULT_ADAPTER} — "
+                f"run `npm install` in {HERE / 'spike'}")
+    cfg = local_settings()
+    if cfg["api"] != "openai":
+        return ("needs an OpenAI-compatible local server: set "
+                "CORRAL_OLLAMA_API=openai and CORRAL_OLLAMA_URL (LM Studio, "
+                "llama.cpp server)")
+    if not cfg["model"]:
+        return "set CORRAL_OLLAMA_MODEL to the local model's id"
+    import ollama_acp
+    reason = ollama_acp.unavailable_reason(timeout=3)
+    if reason:
+        return reason
+    if cfg["model"] not in ollama_acp.list_models():
+        return f"model {cfg['model']} is not offered by {cfg['url']}"
+    return None
 
 
 def resolve_adapter(explicit: str | None = None) -> str | None:
@@ -148,10 +243,10 @@ def login_command() -> str:
 _STRIP_ENV_PREFIXES = ("OPENAI_", "ANTHROPIC_", "GEMINI_", "GOOGLE_", "XAI_", "GROK_")
 
 
-def build_env() -> dict[str, str]:
+def build_env(home: Path | None = None) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(_STRIP_ENV_PREFIXES)}
-    env["CODEX_HOME"] = str(CODEX_HOME)
+    env["CODEX_HOME"] = str(home or CODEX_HOME)
     env["NO_BROWSER"] = "1"          # headless host; device-auth, not a browser
     # Explicit, not setdefault: an ambient INITIAL_AGENT_MODE must not win.
     env["INITIAL_AGENT_MODE"] = os.environ.get("CORRAL_CODEX_MODE", DEFAULT_MODE)
@@ -176,18 +271,27 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Launch the ChatGPT (Codex) ACP adapter")
     parser.add_argument("--print-argv", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--local", action="store_true",
+                        help="run against this host's own model server, not OpenAI")
     args = parser.parse_args(argv)
-    reason = unavailable_reason()
+    reason = local_unavailable_reason() if args.local else unavailable_reason()
     if reason:
-        print(f"ChatGPT (Codex) unavailable: {reason}", file=sys.stderr, flush=True)
+        name = "Local agent (Codex)" if args.local else "ChatGPT (Codex)"
+        print(f"{name} unavailable: {reason}", file=sys.stderr, flush=True)
         return 127
     adapter = resolve_adapter()
     if args.print_argv:
         print(adapter, flush=True)
         return 0
-    CODEX_HOME.mkdir(parents=True, exist_ok=True)
-    CODEX_HOME.chmod(0o700)
-    os.execve(adapter, [adapter], build_env())
+    home = LOCAL_CODEX_HOME if args.local else CODEX_HOME
+    home.mkdir(parents=True, exist_ok=True)
+    home.chmod(0o700)
+    if args.local:
+        cfg = local_settings()
+        (home / "config.toml").write_text(local_config_toml(
+            cfg["url"], cfg["model"], local_context_window(cfg["url"], cfg["model"])),
+            encoding="utf-8")
+    os.execve(adapter, [adapter], build_env(home))
     return 127
 
 
