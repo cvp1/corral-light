@@ -3821,6 +3821,51 @@ class TheServiceInstallerResolvesAndStopsThere(unittest.TestCase):
                 else:
                     os.environ["HOME"] = old
 
+    def test_a_forced_reinstall_keeps_the_local_lane_dialect_and_model(self):
+        """Without this a reinstall kept an LM Studio URL but dropped
+        CORRAL_OLLAMA_API/MODEL: the lane spoke Ollama's wire format to an
+        OpenAI-compatible server and both local lanes went dark, silently."""
+        import contextlib
+        import io
+        import install_service
+        with tempfile.TemporaryDirectory() as home:
+            old = os.environ.get("HOME")
+            os.environ["HOME"] = home
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(install_service.main(
+                        ["--ollama-url", "http://lan-box.example:1235",
+                         "--ollama-api", "openai",
+                         "--ollama-model", "vendor/some-model-20b"]), 0)
+                target = install_service.plan(root=ROOT, home=home)["path"]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(install_service.main(["--force", "--port", "9001"]), 0)
+                kept = install_service.carry_forward(target)
+                self.assertEqual((kept.get("ollama"), kept.get("ollama_api"),
+                                  kept.get("ollama_model")),
+                                 ("http://lan-box.example:1235", "openai",
+                                  "vendor/some-model-20b"))
+            finally:
+                if old is None:
+                    os.environ.pop("HOME", None)
+                else:
+                    os.environ["HOME"] = old
+            # Both formats render them only when set, and refuse a smuggled line.
+            for plat in ("darwin", "linux"):
+                bare = install_service.plan(platform=plat, root=ROOT, home=home)["text"]
+                self.assertNotIn("CORRAL_OLLAMA_API", bare)
+                self.assertNotIn("CORRAL_OLLAMA_MODEL", bare)
+                p = install_service.plan(platform=plat, root=ROOT, home=home,
+                                         ollama_api="openai", ollama_model="m/x")
+                p["path"].parent.mkdir(parents=True, exist_ok=True)
+                p["path"].write_text(p["text"], encoding="utf-8")
+                got = install_service.carry_forward(p["path"])
+                self.assertEqual((got.get("ollama_api"), got.get("ollama_model")),
+                                 ("openai", "m/x"))
+            with self.assertRaises(SystemExit):
+                install_service.plan(platform="linux", root=ROOT, home=home,
+                                     ollama_model="m\nEnvironment=X=1")
+
     def test_carry_forward_reads_both_formats_and_survives_garbage(self):
         import install_service
         with tempfile.TemporaryDirectory() as home:

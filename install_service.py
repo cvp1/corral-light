@@ -128,8 +128,13 @@ _MAC_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 # Written only when set: Tailscale Serve's host[:port] (the pairing origin
 # behind Serve) and the one tailnet login Serve traffic may come from. A
 # reinstall that dropped these would silently unpair the phone.
+# Also the local lane's dialect and model: a reinstall that kept the URL of an
+# OpenAI-compatible server (LM Studio) but dropped these would fall back to
+# Ollama's wire format against it, and both local lanes would go dark.
 OPTIONAL = (("serve_host", "CORRAL_LIGHT_SERVE_HOST"),
-            ("tailscale_login", "CORRAL_TAILSCALE_LOGIN"))
+            ("tailscale_login", "CORRAL_TAILSCALE_LOGIN"),
+            ("ollama_api", "CORRAL_OLLAMA_API"),
+            ("ollama_model", "CORRAL_OLLAMA_MODEL"))
 # Every value this writes, by plan() keyword; what carry_forward() reads back.
 KEYS = (("bind", "CORRAL_LIGHT_BIND"), ("port", "CORRAL_LIGHT_PORT"),
         ("ollama", "CORRAL_OLLAMA_URL")) + OPTIONAL
@@ -145,7 +150,7 @@ def _clean(name, value):
 
 def plan(platform=None, root=None, python=None, home=None,
          bind=DEFAULT_BIND, port=DEFAULT_PORT, ollama=DEFAULT_OLLAMA_URL,
-         serve_host=None, tailscale_login=None):
+         serve_host=None, tailscale_login=None, ollama_api=None, ollama_model=None):
     """Where the file goes, what is in it, and what to type next. Pure, so
     any platform's answer can be rendered on any host."""
     platform = sys.platform if platform is None else platform
@@ -154,7 +159,8 @@ def plan(platform=None, root=None, python=None, home=None,
     python = str(python or sys.executable)
     home = Path(home or Path.home())
     vals = {"bind": bind, "port": str(port), "ollama": ollama,
-            "serve_host": serve_host, "tailscale_login": tailscale_login}
+            "serve_host": serve_host, "tailscale_login": tailscale_login,
+            "ollama_api": ollama_api, "ollama_model": ollama_model}
     vals = {k: (_clean(k, v) if v else None) for k, v in vals.items()}
     optional = [(env, vals[k]) for k, env in OPTIONAL if vals[k]]
     common = {"root": root, "python": python, "bind": vals["bind"],
@@ -226,6 +232,10 @@ def main(argv=None):
                     "is reached through (CORRAL_LIGHT_SERVE_HOST)")
     ap.add_argument("--tailscale-login", help="the one tailnet login Serve "
                     "traffic may come from (CORRAL_TAILSCALE_LOGIN)")
+    ap.add_argument("--ollama-api", help="local lane wire dialect: ollama "
+                    "or openai (LM Studio, llama.cpp server) (CORRAL_OLLAMA_API)")
+    ap.add_argument("--ollama-model", help="the local model id the agent lane "
+                    "runs (CORRAL_OLLAMA_MODEL)")
     ap.add_argument("--force", action="store_true",
                     help="overwrite an existing file (it is shown first "
                          "otherwise, and nothing is written)")
@@ -240,7 +250,8 @@ def main(argv=None):
               f"  brew services info {kind['formula']}", flush=True)
         return 0
     flags = {"bind": a.bind, "port": a.port, "ollama": a.ollama_url,
-             "serve_host": a.serve_host, "tailscale_login": a.tailscale_login}
+             "serve_host": a.serve_host, "tailscale_login": a.tailscale_login,
+             "ollama_api": a.ollama_api, "ollama_model": a.ollama_model}
     target = plan()["path"]
     kept = carry_forward(target) if target.exists() else {}
     vals = {"bind": DEFAULT_BIND, "port": DEFAULT_PORT, "ollama": DEFAULT_OLLAMA_URL,
