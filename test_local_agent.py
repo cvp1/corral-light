@@ -35,6 +35,51 @@ MODEL_OPTIONS = [{"id": "model", "name": "Model", "currentValue": "gpt-oss-20b",
                               {"value": "agent", "name": "Auto review"}]}]
 
 
+TEMPLATE = {"slug": "cloud-top", "visibility": "list", "priority": 1,
+            "base_instructions": "You are a coding agent."}
+
+
+class TheLocalModelCatalog(unittest.TestCase):
+    """Codex prints "Model metadata for `<id>` not found" for any model its
+    catalog lacks; the launcher hands it a catalog naming the local model."""
+
+    def test_template_is_the_listed_entry_with_instructions_and_lowest_priority(self):
+        bundled = {"models": [
+            dict(TEMPLATE, slug="hidden", visibility="none", priority=0),
+            dict(TEMPLATE, slug="no-instructions", priority=0, base_instructions=None),
+            dict(TEMPLATE, slug="second", priority=5),
+            dict(TEMPLATE, slug="first", priority=2)]}
+        self.assertEqual(codex_launcher.catalog_template(bundled)["slug"], "first")
+
+    def test_no_usable_template_means_no_catalog(self):
+        for bundled in (None, {}, {"models": "x"}, {"models": [dict(TEMPLATE, visibility="none")]}):
+            self.assertIsNone(codex_launcher.catalog_template(bundled))
+            with tempfile.TemporaryDirectory() as d:
+                self.assertIsNone(codex_launcher.write_local_catalog(Path(d), "m", None, bundled))
+
+    def test_the_entry_is_neutral_and_carries_the_real_window(self):
+        e = codex_launcher.local_model_entry("gpt-oss-20b", TEMPLATE, 131072)
+        self.assertEqual((e["slug"], e["context_window"], e["max_context_window"]),
+                         ("gpt-oss-20b", 131072, 131072))
+        self.assertEqual(e["base_instructions"], TEMPLATE["base_instructions"])
+        self.assertEqual((e["visibility"], e["service_tiers"], e["supported_reasoning_levels"]),
+                         ("none", [], []), "no vendor tiers or reasoning levels it can't honour")
+        unknown = codex_launcher.local_model_entry("m", TEMPLATE)["context_window"]
+        self.assertEqual(unknown, codex_launcher.LOCAL_CATALOG_FALLBACK_CONTEXT)
+
+    def test_an_unreadable_bundled_catalog_is_none_not_a_crash(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(codex_launcher.bundled_catalog(Path(d), codex=Path(d) / "no-codex"))
+            fake = Path(d) / "codex"
+            fake.write_text("#!/bin/sh\necho not-json\n")
+            fake.chmod(0o755)
+            self.assertIsNone(codex_launcher.bundled_catalog(Path(d), codex=fake))
+
+    def test_a_quote_in_the_catalog_path_cannot_break_out_of_the_string(self):
+        t = codex_launcher.local_config_toml("http://h:1", "m", None, 'a"\nmodel_provider = "x')
+        self.assertEqual(sum(1 for line in t.splitlines() if line.startswith("model_provider")), 1)
+
+
 class TheLocalProviderConfig(unittest.TestCase):
     def test_names_only_the_local_server_and_no_openai_login(self):
         t = codex_launcher.local_config_toml("http://127.0.0.1:1235", "gpt-oss-20b", 131072)
@@ -100,11 +145,32 @@ class TheLocalLaneAvailability(unittest.TestCase):
              mock.patch.object(codex_launcher, "local_unavailable_reason", return_value=None), \
              mock.patch.object(codex_launcher, "resolve_adapter", return_value="/bin/adapter"), \
              mock.patch.object(codex_launcher, "local_context_window", return_value=None), \
+             mock.patch.object(codex_launcher, "bundled_catalog", return_value=None), \
              mock.patch.object(codex_launcher.os, "execve") as ex:
             codex_launcher.main(["--local"])
             written = (Path(d) / "h" / "config.toml").read_text()
         self.assertIn('base_url = "http://127.0.0.1:1235/v1"', written)
+        self.assertNotIn("model_catalog_json", written, "no template, no catalog: as before")
         self.assertEqual(ex.call_args[0][2]["CODEX_HOME"], str(Path(d) / "h"))
+
+    def test_main_points_codex_at_a_catalog_naming_the_local_model(self):
+        import json
+        bundled = {"models": [dict(TEMPLATE, slug="cloud-a")]}
+        with tempfile.TemporaryDirectory() as d, \
+             mock.patch.dict(os.environ, LOCAL_ENV), \
+             mock.patch.object(codex_launcher, "LOCAL_CODEX_HOME", Path(d) / "h"), \
+             mock.patch.object(codex_launcher, "local_unavailable_reason", return_value=None), \
+             mock.patch.object(codex_launcher, "resolve_adapter", return_value="/bin/adapter"), \
+             mock.patch.object(codex_launcher, "local_context_window", return_value=131072), \
+             mock.patch.object(codex_launcher, "bundled_catalog", return_value=bundled), \
+             mock.patch.object(codex_launcher.os, "execve"):
+            codex_launcher.main(["--local"])
+            home = Path(d) / "h"
+            written = (home / "config.toml").read_text()
+            catalog = json.loads((home / "local-model-catalog.json").read_text())
+        self.assertIn(f'model_catalog_json = "{home / "local-model-catalog.json"}"', written)
+        self.assertEqual([(m["slug"], m["context_window"]) for m in catalog["models"]],
+                         [("gpt-oss-20b", 131072)], "the local model only, never cloud presets")
 
     def test_main_refuses_with_the_reason_and_execs_nothing(self):
         with mock.patch.object(codex_launcher, "local_unavailable_reason",

@@ -63,7 +63,8 @@ def _toml_str(v: str) -> str:
     return '"' + "".join(out) + '"'
 
 
-def local_config_toml(url: str, model: str, context: int | None = None) -> str:
+def local_config_toml(url: str, model: str, context: int | None = None,
+                      catalog: str | None = None) -> str:
     """The whole config.toml for the local home. Written, never merged: an
     edit there cannot point the lane at another provider."""
     lines = [
@@ -73,6 +74,8 @@ def local_config_toml(url: str, model: str, context: int | None = None) -> str:
     ]
     if context:
         lines.append(f"model_context_window = {int(context)}")
+    if catalog:
+        lines.append(f"model_catalog_json = {_toml_str(catalog)}")
     lines += [
         "",
         f"[model_providers.{LOCAL_PROVIDER_ID}]",
@@ -100,6 +103,91 @@ def local_context_window(url: str, model: str, timeout: float = 3) -> int | None
         return int(n) if isinstance(n, int) and 2048 <= n <= 10_000_000 else None
     except Exception:
         return None
+
+
+# Codex knows only its own models. For any other id it prints "Model metadata
+# for `<id>` not found. Defaulting to fallback metadata" and guesses. The fix
+# is a model catalog (model_catalog_json) naming the local model, built the
+# way codex-acp builds one for a gateway's unknown models (modelListCatalog /
+# unknownEntry in its dist): Codex's bundled catalog supplies the instructions
+# template, the entry itself is neutral (no vendor tiers, no reasoning levels).
+LOCAL_CATALOG_FALLBACK_CONTEXT = 272_000     # codex-acp FALLBACK_CONTEXT_WINDOW
+CATALOG_READ_TIMEOUT_S = 10
+
+
+def catalog_template(bundled) -> dict | None:
+    """The bundled entry codex-acp uses as the template for an unknown model:
+    listed, with base instructions, lowest priority number. None if none."""
+    models = bundled.get("models") if isinstance(bundled, dict) else None
+    if not isinstance(models, list):
+        return None
+    listed = [m for m in models if isinstance(m, dict) and m.get("visibility") == "list"
+              and isinstance(m.get("base_instructions"), str)]
+    if not listed:
+        return None
+    return min(listed, key=lambda m: m["priority"] if isinstance(m.get("priority"), (int, float))
+               else float("inf"))
+
+
+def local_model_entry(model: str, template: dict, context: int | None = None) -> dict:
+    """One catalog entry for the local model (codex-acp's unknownEntry)."""
+    window = int(context) if context else LOCAL_CATALOG_FALLBACK_CONTEXT
+    return {
+        "slug": model, "display_name": model, "description": None,
+        "default_reasoning_level": None, "supported_reasoning_levels": [],
+        "shell_type": "unified_exec", "visibility": "none", "supported_in_api": True,
+        "priority": 99, "additional_speed_tiers": [], "service_tiers": [],
+        "availability_nux": None, "upgrade": None,
+        "base_instructions": template["base_instructions"], "model_messages": None,
+        "include_skills_usage_instructions": False,
+        "include_plugin_usage_instructions": False,
+        "include_apps_usage_instructions": False,
+        "default_reasoning_summary": "auto", "support_verbosity": False,
+        "default_verbosity": None, "apply_patch_tool_type": None,
+        "web_search_tool_type": "text",
+        "truncation_policy": {"mode": "bytes", "limit": 10000},
+        "supports_image_detail_original": False,
+        "context_window": window, "max_context_window": window, "comp_hash": None,
+        "effective_context_window_percent": 95, "experimental_supported_tools": [],
+        "input_modalities": ["text", "image"], "supports_search_tool": False,
+        "supports_experimental_context": False, "use_responses_lite": False,
+        "supports_reasoning_effort_updates": False,
+        "node_repl_auto_review_required": False, "node_repl_disabled": False,
+    }
+
+
+def bundled_catalog(home: Path, codex: Path = BUNDLED_CODEX,
+                    timeout: float = CATALOG_READ_TIMEOUT_S) -> dict | None:
+    """Codex's bundled model catalog (`codex debug models --bundled`), read
+    under the lane's own CODEX_HOME. None on any failure: the lane then runs
+    as before, with Codex's fallback metadata."""
+    import json
+    import subprocess
+    try:
+        r = subprocess.run([str(codex), "debug", "models", "--bundled"],
+                           env={**os.environ, "CODEX_HOME": str(home)},
+                           stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=timeout, check=False)
+        if r.returncode != 0:
+            return None
+        d = json.loads(r.stdout.decode("utf-8", "replace").lstrip("﻿"))
+        return d if isinstance(d, dict) and isinstance(d.get("models"), list) else None
+    except Exception:
+        return None
+
+
+def write_local_catalog(home: Path, model: str, context: int | None,
+                        bundled: dict | None) -> str | None:
+    """Write <home>/local-model-catalog.json naming only the local model;
+    its path, or None when there is no template to build it from."""
+    import json
+    template = catalog_template(bundled)
+    if template is None:
+        return None
+    path = home / "local-model-catalog.json"
+    path.write_text(json.dumps({"models": [local_model_entry(model, template, context)]}),
+                    encoding="utf-8")
+    return str(path)
 
 
 def local_unavailable_reason() -> str | None:
@@ -288,9 +376,10 @@ def main(argv: list[str] | None = None) -> int:
     home.chmod(0o700)
     if args.local:
         cfg = local_settings()
+        context = local_context_window(cfg["url"], cfg["model"])
+        catalog = write_local_catalog(home, cfg["model"], context, bundled_catalog(home))
         (home / "config.toml").write_text(local_config_toml(
-            cfg["url"], cfg["model"], local_context_window(cfg["url"], cfg["model"])),
-            encoding="utf-8")
+            cfg["url"], cfg["model"], context, catalog), encoding="utf-8")
     os.execve(adapter, [adapter], build_env(home))
     return 127
 
