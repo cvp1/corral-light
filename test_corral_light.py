@@ -1473,12 +1473,14 @@ class AmbientVendorKeysCannotHijackALane(unittest.TestCase):
             "import json,os,sys\n"
             "seen=sorted(k for k in os.environ if k.startswith(%r))\n"
             "open(sys.argv[1],'w').write(json.dumps("
-            "{'seen':seen,'cfg':os.environ.get('CLAUDE_CONFIG_DIR')}))\n"
+            "{'seen':seen,'cfg':os.environ.get('CLAUDE_CONFIG_DIR'),"
+            "'store':os.environ.get('CLAUDE_SECURESTORAGE_CONFIG_DIR')}))\n"
             % (sessions.STRIP_ENV_PREFIXES,))
         canaries = {"ANTHROPIC_API_KEY": "sk-ant-test", "OPENAI_API_KEY": "sk-x",
                     "GOOGLE_APPLICATION_CREDENTIALS": "/parent/sa.json",
                     "XAI_API_KEY": "x", "CLAUDECODE": "1",
-                    "CLAUDE_CONFIG_DIR": "/parent/config"}
+                    "CLAUDE_CONFIG_DIR": "/parent/config",
+                    "CLAUDE_SECURESTORAGE_CONFIG_DIR": "/parent/store"}
         saved = {k: os.environ.get(k) for k in canaries}
         roster = dict(sessions.AGENTS)
         os.environ.update(canaries)
@@ -1511,13 +1513,19 @@ class AmbientVendorKeysCannotHijackALane(unittest.TestCase):
                             p.state, p.acp_session = "detached", "s-1"
                             p.resume()
                         r = _report(out)
-                        leaked = [k for k in r["seen"] if k != "CLAUDE_CONFIG_DIR"]
+                        # Ours, set by spawn_env; their values are checked below.
+                        ours = ("CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR")
+                        leaked = [k for k in r["seen"] if k not in ours]
                         self.assertEqual(leaked, [], f"{key}.{door}() leaked {leaked}")
                         if spec.get("posture_via_config_dir"):
                             self.assertEqual(r["cfg"], "/ours/config",
                                              "our config dir must win, not the parent's")
+                            self.assertEqual(r["store"], str(Path.home() / ".claude"),
+                                             "the shared login store must win, not the parent's")
                         else:
                             self.assertIsNone(r["cfg"], "parent CLAUDE_CONFIG_DIR leaked")
+                            self.assertIsNone(r["store"],
+                                              "parent CLAUDE_SECURESTORAGE_CONFIG_DIR leaked")
         finally:
             sessions.AGENTS.clear(); sessions.AGENTS.update(roster)
             for k, v in saved.items():
@@ -1903,6 +1911,40 @@ class TheCopiedCredentialResyncs(unittest.TestCase):
             self.assertIn("c" * 20, cred.read_text())
         finally:
             Path.home = real
+
+    def test_a_save_by_rename_still_reaches_the_shared_login(self):
+        """The CLI saves by rename, which would replace a link in the pane's
+        dir. The pane's environment must send that save to the shared store.
+        """
+        import sessions
+        _pin_sessions_platform(self, "linux")
+        home, cred = self._home_with_cred("a")
+        real = Path.home
+        try:
+            Path.home = staticmethod(lambda: home)
+            d = sessions.seed_config_dir(home / "cfg", "auto")
+            env = sessions.spawn_env(sessions.AGENTS["claude"], d)
+            # the CLI's own lookup order, then its write-temp-and-rename
+            store = Path(env.get("CLAUDE_SECURESTORAGE_CONFIG_DIR")
+                         or env["CLAUDE_CONFIG_DIR"])
+            tmp = store / ".credentials.json.tmp"
+            tmp.write_text(json.dumps({"claudeAiOauth": {"accessToken": "d" * 108}}))
+            os.replace(tmp, store / ".credentials.json")
+            self.assertIn("d" * 20, cred.read_text(),
+                          "a pane's refresh never reached the shared login")
+            self.assertTrue((d / ".credentials.json").is_symlink(),
+                            "a pane's refresh left it a private copy")
+            self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(d),
+                             "the pane lost its private config dir")
+        finally:
+            Path.home = real
+
+    def test_no_private_dir_or_another_lane_names_no_store(self):
+        import sessions
+        for spec, d in ((sessions.AGENTS["claude"], None),
+                        (sessions.AGENTS["codex"], Path("/x"))):
+            self.assertNotIn("CLAUDE_SECURESTORAGE_CONFIG_DIR",
+                             sessions.spawn_env(spec, d))
 
     def test_a_legacy_copy_is_replaced_by_the_link(self):
         """A legacy credential COPY is replaced by the link on the next seed."""
