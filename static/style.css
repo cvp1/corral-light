@@ -1004,6 +1004,10 @@ dialog::backdrop{background:rgba(2,5,10,.68);backdrop-filter:blur(5px)}
 .newquick{flex:none;width:36px;padding:0;border:1px solid color-mix(in srgb,var(--line2) 72%,transparent);
   border-radius:10px;background:var(--raise);color:var(--faint);font-size:calc(13px * var(--fs,1));box-shadow:var(--shadow-sm)}
 .newquick:hover{color:var(--ink);border-color:color-mix(in srgb,var(--dusk) 74%,var(--line));transform:translateY(-1px)}
+/* Local button: the ⚡ button's look, with a solid house in the theme's green. */
+#new-local{color:var(--sage);display:inline-flex;align-items:center;justify-content:center}
+#new-local:hover{color:var(--sage)}
+#new-local svg{display:block}
 .dlg label.checkrow{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
 
 /* Rigs: one row per rig, one row per seat outcome. */
