@@ -1473,12 +1473,14 @@ class AmbientVendorKeysCannotHijackALane(unittest.TestCase):
             "import json,os,sys\n"
             "seen=sorted(k for k in os.environ if k.startswith(%r))\n"
             "open(sys.argv[1],'w').write(json.dumps("
-            "{'seen':seen,'cfg':os.environ.get('CLAUDE_CONFIG_DIR')}))\n"
+            "{'seen':seen,'cfg':os.environ.get('CLAUDE_CONFIG_DIR'),"
+            "'store':os.environ.get('CLAUDE_SECURESTORAGE_CONFIG_DIR')}))\n"
             % (sessions.STRIP_ENV_PREFIXES,))
         canaries = {"ANTHROPIC_API_KEY": "sk-ant-test", "OPENAI_API_KEY": "sk-x",
                     "GOOGLE_APPLICATION_CREDENTIALS": "/parent/sa.json",
                     "XAI_API_KEY": "x", "CLAUDECODE": "1",
-                    "CLAUDE_CONFIG_DIR": "/parent/config"}
+                    "CLAUDE_CONFIG_DIR": "/parent/config",
+                    "CLAUDE_SECURESTORAGE_CONFIG_DIR": "/parent/store"}
         saved = {k: os.environ.get(k) for k in canaries}
         roster = dict(sessions.AGENTS)
         os.environ.update(canaries)
@@ -1511,13 +1513,19 @@ class AmbientVendorKeysCannotHijackALane(unittest.TestCase):
                             p.state, p.acp_session = "detached", "s-1"
                             p.resume()
                         r = _report(out)
-                        leaked = [k for k in r["seen"] if k != "CLAUDE_CONFIG_DIR"]
+                        # Ours, set by spawn_env; their values are checked below.
+                        ours = ("CLAUDE_CONFIG_DIR", "CLAUDE_SECURESTORAGE_CONFIG_DIR")
+                        leaked = [k for k in r["seen"] if k not in ours]
                         self.assertEqual(leaked, [], f"{key}.{door}() leaked {leaked}")
                         if spec.get("posture_via_config_dir"):
                             self.assertEqual(r["cfg"], "/ours/config",
                                              "our config dir must win, not the parent's")
+                            self.assertEqual(r["store"], str(Path.home() / ".claude"),
+                                             "the shared login store must win, not the parent's")
                         else:
                             self.assertIsNone(r["cfg"], "parent CLAUDE_CONFIG_DIR leaked")
+                            self.assertIsNone(r["store"],
+                                              "parent CLAUDE_SECURESTORAGE_CONFIG_DIR leaked")
         finally:
             sessions.AGENTS.clear(); sessions.AGENTS.update(roster)
             for k, v in saved.items():
