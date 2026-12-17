@@ -135,7 +135,10 @@ def local_model_entry(model: str, template: dict, context: int | None = None) ->
     return {
         "slug": model, "display_name": model, "description": None,
         "default_reasoning_level": None, "supported_reasoning_levels": [],
-        "shell_type": "unified_exec", "visibility": "none", "supported_in_api": True,
+        # "list", not codex-acp's "none": codex-acp 2.14 builds the session's
+        # model menu from model/list, which leaves out hidden models, and a
+        # session with no models fails ("Codex did not return any models").
+        "shell_type": "unified_exec", "visibility": "list", "supported_in_api": True,
         "priority": 99, "additional_speed_tiers": [], "service_tiers": [],
         "availability_nux": None, "upgrade": None,
         "base_instructions": template["base_instructions"], "model_messages": None,

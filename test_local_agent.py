@@ -63,7 +63,8 @@ class TheLocalModelCatalog(unittest.TestCase):
                          ("gpt-oss-20b", 131072, 131072))
         self.assertEqual(e["base_instructions"], TEMPLATE["base_instructions"])
         self.assertEqual((e["visibility"], e["service_tiers"], e["supported_reasoning_levels"]),
-                         ("none", [], []), "no vendor tiers or reasoning levels it can't honour")
+                         ("list", [], []),
+                         "listed, so model/list returns it; no tiers or levels it can't honour")
         unknown = codex_launcher.local_model_entry("m", TEMPLATE)["context_window"]
         self.assertEqual(unknown, codex_launcher.LOCAL_CATALOG_FALLBACK_CONTEXT)
 
