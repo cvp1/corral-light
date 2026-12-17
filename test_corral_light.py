@@ -1904,6 +1904,40 @@ class TheCopiedCredentialResyncs(unittest.TestCase):
         finally:
             Path.home = real
 
+    def test_a_save_by_rename_still_reaches_the_shared_login(self):
+        """The CLI saves by rename, which would replace a link in the pane's
+        dir. The pane's environment must send that save to the shared store.
+        """
+        import sessions
+        _pin_sessions_platform(self, "linux")
+        home, cred = self._home_with_cred("a")
+        real = Path.home
+        try:
+            Path.home = staticmethod(lambda: home)
+            d = sessions.seed_config_dir(home / "cfg", "auto")
+            env = sessions.spawn_env(sessions.AGENTS["claude"], d)
+            # the CLI's own lookup order, then its write-temp-and-rename
+            store = Path(env.get("CLAUDE_SECURESTORAGE_CONFIG_DIR")
+                         or env["CLAUDE_CONFIG_DIR"])
+            tmp = store / ".credentials.json.tmp"
+            tmp.write_text(json.dumps({"claudeAiOauth": {"accessToken": "d" * 108}}))
+            os.replace(tmp, store / ".credentials.json")
+            self.assertIn("d" * 20, cred.read_text(),
+                          "a pane's refresh never reached the shared login")
+            self.assertTrue((d / ".credentials.json").is_symlink(),
+                            "a pane's refresh left it a private copy")
+            self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(d),
+                             "the pane lost its private config dir")
+        finally:
+            Path.home = real
+
+    def test_no_private_dir_or_another_lane_names_no_store(self):
+        import sessions
+        for spec, d in ((sessions.AGENTS["claude"], None),
+                        (sessions.AGENTS["codex"], Path("/x"))):
+            self.assertNotIn("CLAUDE_SECURESTORAGE_CONFIG_DIR",
+                             sessions.spawn_env(spec, d))
+
     def test_a_legacy_copy_is_replaced_by_the_link(self):
         """A legacy credential COPY is replaced by the link on the next seed."""
         import sessions

@@ -838,6 +838,11 @@ def spawn_env(spec, config_dir=None, posture=None):
     # reports postureEnforced: false.
     if spec["posture_via_config_dir"] and config_dir is not None:
         env["CLAUDE_CONFIG_DIR"] = str(config_dir)
+        # The CLI saves credentials by rename, which replaces the pane's link
+        # with a private file: the first pane to refresh then strands every
+        # other holder on a rotated token. Name the one real store instead;
+        # the CLI also takes its refresh lock there, so panes take turns.
+        env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] = str(Path.home() / ".claude")
     # Argv lanes (grok) read the posture in their launcher and turn it into
     # the vendor's own flag; other lanes never see it.
     if spec.get("posture_via_argv") and posture:
