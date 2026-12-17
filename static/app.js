@@ -6467,6 +6467,29 @@ function wireDialog() {
     dlg._quickSet = true;
     $('#new').click();
   };
+  $('#new-local').onclick = localStart;
+  $('#new-local').onmouseenter = e => {
+    const a = (S.agents || []).find(x => x.key === 'codex-local');
+    e.currentTarget.title = a && a.available
+      ? `Start ${a.label} now in ${S.defaultCwd || '~'}`
+      : `Local agent unavailable${a && a.why ? ' — ' + a.why : ''}`;
+  };
+}
+
+// ⌂: always a Local agent pane (Codex on this host's model), the lane's own
+// model (CORRAL_OLLAMA_MODEL), in the workspace folder. Never another lane.
+async function localStart() {
+  const a = (S.agents || []).find(x => x.key === 'codex-local');
+  if (!a || !a.available) {
+    toast('Local agent is not available' + (a && a.why ? ` — ${a.why}` : ''), true);
+    return;
+  }
+  const common = { agent: 'codex-local', cwd: S.defaultCwd || '~',
+                   model: '', effort: '', role: '' };
+  // Same rule as ⚡ and the dialog: send a posture only to a lane that obeys one.
+  if (a.postureEnforced !== false)
+    common.posture = localStorage.getItem('corral.posture') || 'auto';
+  await startConversation(common);
 }
 
 // Open a pane now. Shared by the dialog's Start and the ⚡ quick button.

@@ -47,6 +47,11 @@
       <button class="new" id="new" title="New conversation">＋<span class="long"> New</span></button>
       <button class="newquick" id="new-quick" type="button"
               title="Start the default agent now (right-click to set it)" aria-label="Start the default agent now">⚡</button>
+      <!-- Local-only: always the Local agent lane (Codex on this host's model). -->
+      <button class="newquick" id="new-local" type="button"
+              title="Start a local agent pane now" aria-label="Start a local agent pane now"><svg
+              viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor"
+              d="M8 1.5 1 7.6l1 1.1 1-.9V14.5h4v-4h2v4h4V7.8l1 .9 1-1.1z"/></svg></button>
     </div>
     <!-- Search and cross-feed share a row, like New and ⚡ above them. -->
     <div class="newrow tools">
