@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -103,6 +104,11 @@ class Checkout(unittest.TestCase):
         return fn
 
     def update(self, lane, ok=True, **kw):
+        # Never the real hub: a test run must not restart the operator's hub.
+        self.refreshes = []
+        kw.setdefault("refresh_fn", lambda: self.refreshes.append(1) or
+                      {"restarted": True, "why": "stub"})
+        kw.setdefault("state", self.tmp / "state")
         return lanes.update(lane, root=self.root, run=self.run_stub,
                             probe_fn=self.probe_stub(ok),
                             notify_fn=lambda t, b: self.notes.append((t, b)),
@@ -203,6 +209,77 @@ class TheLiveHub(Checkout):
             old_adapter.close()
             hub.kill()
             hub.wait()
+
+
+class TheHubLoadsTheSwap(Checkout):
+    """A swap is not live until the running hub re-reads its catalog."""
+
+    def catalog(self, age_s):
+        state = self.tmp / "state"
+        state.mkdir(exist_ok=True)
+        cat = state / "catalog.json"
+        cat.write_text("{}")
+        t = time.time() - age_s
+        os.utime(cat, (t, t))
+
+    def test_a_swap_restarts_the_hub_once(self):
+        rec = self.update("codex")
+        self.assertEqual(rec["outcome"], "updated", rec)
+        self.assertEqual(self.refreshes, [1])
+        self.assertIn("hub: restarted", lanes.render(rec))
+
+    def test_a_red_update_leaves_the_hub_alone(self):
+        rec = self.update("codex", ok=False)
+        self.assertEqual(rec["outcome"], "red")
+        self.assertEqual(self.refreshes, [])
+        self.assertNotIn("hub", rec)
+
+    def test_current_with_a_catalog_older_than_the_adapter_restarts(self):
+        self.latest = "2.0.1"
+        self.catalog(age_s=3600)        # the adapter landed after the hub's catalog
+        rec = self.update("codex")
+        self.assertEqual(rec["outcome"], "current")
+        self.assertEqual(self.refreshes, [1])
+
+    def test_current_with_a_fresh_catalog_does_not_restart(self):
+        self.latest = "2.0.1"
+        self.catalog(age_s=-3600)       # written after the adapter
+        rec = self.update("codex")
+        self.assertEqual(self.refreshes, [])
+        self.assertNotIn("hub", rec)
+
+    def test_no_catalog_is_not_stale(self):
+        self.assertFalse(lanes.hub_is_stale(self.root, "codex", self.tmp / "nowhere"))
+
+
+class RefreshHub(unittest.TestCase):
+    """refresh_hub against a fake `update` module: the restart decision only."""
+
+    def fake(self, state, own=None):
+        calls = []
+        import update as real
+        upd = mock.Mock(DEFAULT_URL="http://x", hub_state=lambda u: state,
+                        own_pane=lambda: own, inside_hub=lambda: False,
+                        blockers=real.blockers,
+                        restart=lambda inside: calls.append(inside) or (True, "ok"))
+        return upd, calls
+
+    def test_busy_panes_defer_the_restart(self):
+        upd, calls = self.fake({"panes": [{"id": "p1", "title": "build", "state": "busy"}]})
+        r = lanes.refresh_hub(upd)
+        self.assertFalse(r["restarted"])
+        self.assertIn("build", r["why"])
+        self.assertEqual(calls, [])
+
+    def test_kept_panes_do_not_block(self):
+        upd, calls = self.fake({"panes": [{"id": "p1", "state": "busy", "durable": True}]})
+        self.assertTrue(lanes.refresh_hub(upd)["restarted"])
+        self.assertEqual(calls, [False])
+
+    def test_no_hub_no_restart(self):
+        upd, calls = self.fake(None)
+        self.assertFalse(lanes.refresh_hub(upd)["restarted"])
+        self.assertEqual(calls, [])
 
 
 class AlreadyCurrent(Checkout):

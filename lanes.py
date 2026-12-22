@@ -359,11 +359,64 @@ def swap_release(installer_path, old, new, extract, trash=TRASH):
     return prev
 
 
+# ── after a swap: the running hub must see it ────────────────────────────
+# A swap lands on disk, but the running hub's model picker is its remembered
+# catalog: re-probed at start and every CATALOG_REFRESH_S. Without a restart
+# the picker showed the old adapter's list for hours (Opus 5.6, 2026-12-22).
+def installed_mark(root, lane):
+    """The file whose mtime says when this lane's adapter last landed."""
+    if lane in NPM:
+        return Path(root) / "spike" / "node_modules" / NPM[lane]["pkg"] / "package.json"
+    if lane == "gemini":
+        return Path(root) / "install_antigravity_acp.py"
+    return None
+
+
+def hub_is_stale(root, lane, state=None):
+    """Is the hub's catalog older than this lane's installed adapter? Unknown
+    (no catalog, no adapter) is not stale: not restarting is the safe side."""
+    mark = installed_mark(root, lane)
+    try:
+        return (Path(state or STATE) / "catalog.json").stat().st_mtime \
+            < mark.stat().st_mtime
+    except (OSError, AttributeError):
+        return False
+
+
+def refresh_hub(upd=None):
+    """Restart the running hub so it loads what was just installed — unless
+    that would interrupt a turn. Kept panes ride through (keeper.py).
+    -> {"restarted": bool, "why": str}"""
+    if upd is None:
+        import update as upd
+    st = upd.hub_state(upd.DEFAULT_URL)
+    if st is None:
+        return {"restarted": False, "why": "no hub answering; its next start loads it"}
+    busy = upd.blockers(st, upd.own_pane())
+    if busy:
+        names = ", ".join(f"{b.get('title') or b.get('id')} ({b['why']})" for b in busy)
+        return {"restarted": False,
+                "why": f"hub not restarted, it would interrupt: {names}. Run this "
+                       f"command again once they settle; it restarts a stale hub"}
+    ok, msg = upd.restart(upd.inside_hub())
+    return {"restarted": bool(ok), "why": msg}
+
+
 # ── update ────────────────────────────────────────────────────────────────
 def update(lane, root=ROOT, version=None, release=None, run=_run, probe_fn=probe,
-           notify_fn=None, trash=TRASH, fetch=None):
+           notify_fn=None, trash=TRASH, fetch=None, refresh_fn=refresh_hub, state=None):
     """Returns a record: {"lane", "outcome": current|updated|red|unknown|
-    checked, "installed", "latest", "probe", "why"}. Never raises Red."""
+    checked, "installed", "latest", "probe", "why", "hub"}. Never raises Red.
+    "hub" is present when the running hub was (or should have been) restarted
+    to load the lane: after a swap, or when a current lane's hub is stale."""
+    rec = _update(lane, root, version, release, run, probe_fn, notify_fn, trash, fetch)
+    if rec["outcome"] == "updated" or (
+            rec["outcome"] == "current" and hub_is_stale(root, rec["lane"], state)):
+        rec["hub"] = refresh_fn()
+    return rec
+
+
+def _update(lane, root, version, release, run, probe_fn, notify_fn, trash, fetch):
     rec = {"lane": lane, "outcome": "red", "installed": None, "latest": None}
     scratch = None
     try:
@@ -461,6 +514,10 @@ def render(rec):
             lines.append("  models: " + ", ".join(p["models"]))
     if rec.get("replaced"):
         lines.append(f"  replaced tree moved to {rec['replaced']}")
+    if rec.get("hub"):
+        h = rec["hub"]
+        lines.append(f"  hub: {'restarted' if h.get('restarted') else 'NOT restarted'}"
+                     f" — {h.get('why')}")
     return "\n".join(lines)
 
 
