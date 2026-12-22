@@ -1275,6 +1275,27 @@ class DialogIsUsableOnDayOne(unittest.TestCase):
         self.assertEqual([o["value"] for o in saved["codex"]["model"]["options"]],
                          ["gpt-6.2-sol", "gpt-6.2-astra"])
 
+    def test_a_seeded_list_keeps_the_vendor_labels(self):
+        """'opus' alone hides which Opus it is; the label says 'Opus 5.6'."""
+        import sessions
+        mgr = sessions.Manager.__new__(sessions.Manager)
+        mgr.catalog = {}
+        saved = {}
+        mgr.remember_catalog = lambda a, c: saved.__setitem__(a, c)
+        full = {"model": {"options": [
+                    {"value": "opus", "name": "Opus 5.6", "description": "complex"}]},
+                "effort": {"value": "high", "options": [{"value": "high"}]}}
+        only = {"claude": dict(sessions.AGENTS["claude"],
+                               catalog_probe=lambda: (["opus", "haiku"], "opus"),
+                               probe_config=lambda a: full)}
+        from unittest import mock
+        with mock.patch.object(sessions, "AGENTS", only):
+            mgr.seed_catalogs()
+        opts = saved["claude"]["model"]["options"]
+        self.assertEqual([(o["value"], o["name"]) for o in opts],
+                         [("opus", "Opus 5.6"), ("haiku", "haiku")])
+        self.assertEqual(saved["claude"]["effort"]["value"], "high")
+
     def test_test_hubs_never_probe_the_real_vendors(self):
         import os
         self.assertEqual(os.environ.get("CORRAL_LIGHT_NO_CATALOG_PROBE"), "1",

@@ -3737,20 +3737,26 @@ class Manager(_core.ManagerBase):
             if not got:
                 continue
             values, default = got
-            seeded = {"model": {
-                "name": "Model", "realId": "model",
-                "value": default if default in values else values[0],
-                "options": [{"value": v, "name": v, "description": ""}
-                            for v in values]}}
-            # Also fold in effort and other options from the probe's full configOptions.
+            full = {}
             if spec.get("probe_config"):
                 try:
-                    seeded.update({k: v for k, v in
-                                   spec["probe_config"](agent).items()
-                                   if k != "model"})
+                    full = spec["probe_config"](agent) or {}
                 except Exception as e:  # noqa: BLE001
                     print(f"corral-light: effort seed for {agent} skipped: {e}",
                           file=sys.stderr, flush=True)
+            # Keep the vendor's own labels: an alias's name is the only place the
+            # picker learns what it resolves to ("opus" -> "Opus 5.6", 2026-12-22).
+            named = {o.get("value"): o for o in
+                     ((full.get("model") or {}).get("options") or [])}
+            seeded = {"model": {
+                "name": "Model", "realId": "model",
+                "value": default if default in values else values[0],
+                "options": [{"value": v,
+                             "name": (named.get(v) or {}).get("name") or v,
+                             "description": (named.get(v) or {}).get("description") or ""}
+                            for v in values]}}
+            # Also fold in effort and other options from the probe's full configOptions.
+            seeded.update({k: v for k, v in full.items() if k != "model"})
             self.remember_catalog(agent, seeded)
 
 
