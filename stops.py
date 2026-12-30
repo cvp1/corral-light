@@ -51,7 +51,7 @@ ROWS = (
      "minutes.", ("resume", "carry")),
 )
 _ROWS = tuple((c, l, re.compile(p, re.I), s, a) for c, l, p, s, a in ROWS)
-LABELS = {**{r[0]: r[1] for r in ROWS}, UNEXPLAINED: "Stopped with no reason given"}
+LABELS = {**{r[0]: r[1] for r in ROWS}, UNEXPLAINED: "Stopped for another reason"}
 
 # "resets 2:40pm (America/Phoenix)", "try again at 5:26 PM". A wording with a
 # date in it does not match: no time is better than the wrong day.
@@ -92,7 +92,8 @@ def classify(reason, now=None):
             break
     else:
         cause, label = UNEXPLAINED, LABELS[UNEXPLAINED]
-        say = "The assistant stopped without saying why. Your conversation is kept."
+        say = ("The assistant stopped. Your conversation is kept." if text.strip() else
+               "The assistant stopped without saying why. Your conversation is kept.")
         actions = ("resume", "carry")
     at = reset_at(text, now) if "resume-at" in actions else None
     return {"cause": cause, "label": label, "say": say,
