@@ -54,6 +54,11 @@ FEATURES = {
         "desc": "Full-text search over past panes and the daily digest",
         "routes": ("/api/session/search", "/api/session/digest"),
     },
+    "friction": {
+        "label": "What gets in the way",
+        "desc": "\"This was annoying\" and the report of what keeps stopping you",
+        "routes": ("/api/friction",),
+    },
     "port": {
         "label": "Carry a conversation to a fresh pane",
         "desc": "Move a conversation to another lane or host",
