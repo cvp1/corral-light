@@ -8,6 +8,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -34,11 +35,18 @@ class FakePane:
     def __init__(self, i):
         self.id, self.state, self.usage = f"p{i}", "busy", None
         self.sent, self.notes, self.cancelled = [], [], 0
+        self.restarts, self.budget_usd = 0, 5
         self.entry = {"phase": "active", "last_commit": None}
 
     def rename(self, t): self.title = t
     def emit(self, k, d): self.notes.append(d["text"])
     def send(self, t): self.sent.append(t)
+
+    def pause(self): self.state = "detached"
+
+    def resume(self):
+        self.state = "ready"
+        self.restarts += 1
 
     def cancel(self):
         self.cancelled += 1
@@ -128,23 +136,38 @@ class DraftLimits(unittest.TestCase):
         self.d.s["done"] = [{"key": "n1", "at": drafts.friction._iso(self.now)}]
         self.assertEqual(key(rep("no-model", notes=[NOTE])), "no-model", "not the same note twice")
 
-    def test_a_first_turn_over_time_or_money_is_stopped_and_later_turns_are_not(self):
-        for usage, later in ((None, {"minutes": drafts.MAX_MIN + 1}),
-                             ({"cost": {"amount": drafts.MAX_USD + 1}}, {"minutes": 3})):
-            self.mgr, self.now = FakeMgr(), NOON
-            self.path.unlink(missing_ok=True)
-            self.d = self.load()
-            self.d.set_on(True)
-            self.tick()
-            p = self.last()
-            self.tick(minutes=1)
-            self.assertEqual(p.cancelled, 0)
-            p.usage = usage
-            self.tick(**later)
-            self.assertEqual(p.cancelled, 1)
-            p.state = "busy"                             # the operator asks for more
-            self.tick(hours=3)
-            self.assertEqual(p.cancelled, 1, "your own turns have no limit")
+    def test_a_first_turn_over_time_is_stopped_and_later_turns_are_not(self):
+        self.d.set_on(True)
+        self.tick()
+        p = self.last()
+        self.tick(minutes=drafts.MAX_MIN - 1)
+        self.assertEqual(p.cancelled, 0)
+        self.tick(minutes=2)
+        self.assertEqual(p.cancelled, 1)
+        self.tick()                                      # the turn has ended
+        p.state = "busy"                                 # the operator asks for more
+        self.tick(hours=3)
+        self.assertEqual(p.cancelled, 1, "your own turns have no limit")
+
+    def test_the_budget_is_claudes_to_enforce_and_is_lifted_after_the_first_turn(self):
+        self.d.set_on(True)
+        self.tick()
+        p = self.last()
+        self.assertEqual(self.mgr.made[0][2]["budget_usd"], drafts.MAX_USD)
+        self.tick(minutes=5)
+        self.assertEqual(p.restarts, 0, "never while it is drafting")
+        p.state = "ready"
+        self.tick()
+        self.assertEqual((p.restarts, p.budget_usd), (1, None))
+        self.tick(minutes=5)
+        self.assertEqual(p.restarts, 1)
+
+    def test_a_draft_reaching_its_budget_is_not_friction(self):
+        import stops
+        s = stops.classify("session/prompt: {'code': -32603, 'message': 'Internal error: "
+                           "Reached maximum budget ($5)'}")
+        self.assertEqual((s["cause"], s["actions"]), ("draft-limit", ["resume"]))
+        self.assertIn(s["cause"], drafts.friction.NOT_FRICTION)
 
     def test_two_discards_in_a_row_switch_it_off_and_a_kept_one_resets(self):
         self.d.set_on(True)
@@ -171,6 +194,24 @@ class DraftLimits(unittest.TestCase):
         self.tick()
         self.tick(hours=1)
         self.assertEqual(len(calls), 1)
+
+
+class TheBudgetReachesClaude(LifecycleCase):
+    def test_the_first_process_has_it_and_the_next_does_not(self):
+        from corral_core import acp
+        asked, real = [], acp.AcpClient.request
+
+        def spy(client, method, params=None, **kw):
+            asked.append((method, params))
+            return real(client, method, params, **kw)
+        with mock.patch.object(acp.AcpClient, "request", spy):
+            p = self.pane(budget_usd=5.0)
+            self.say(p, "remember plum")
+            p.pause()
+            p.resume()
+            self.pane()
+        opened = [(m, "maxBudgetUsd" in str(q)) for m, q in asked if m in ("session/new", "session/load")]
+        self.assertEqual(opened, [("session/new", True), ("session/load", False), ("session/new", False)])
 
 
 class TheProtectedFiles(LifecycleCase):

@@ -11,7 +11,8 @@ THE LIMITS, all here in code, none only in the brief
     One at a time, and at most one start a day, never between 8 pm and 6 am.
     Only for a cause that leads the report (3 or more in 30 days), or a note
       with words. The same thing is not drafted twice in 60 days.
-    A first turn that runs past MAX_MIN minutes or MAX_USD is stopped.
+    A first turn is stopped at MAX_MIN minutes (here) or about MAX_USD (by
+      Claude itself: the cost reaches Corral only when a turn has ended).
     Two drafts in a row discarded: it switches itself off.
     PROTECTED files (sign-in, permissions, the gate, these limits, CI) cannot
       be committed or published from a draft, whoever wrote them there.
@@ -179,7 +180,8 @@ class Drafts:
         self.s["started"] = friction._iso(now)
         self._save()
         pane = self.mgr.create(LANE, str(self.root), POSTURE, worktree=True,
-                               title=f"fix {pick['title']}"[:50], background=True)
+                               title=f"fix {pick['title']}"[:50], background=True,
+                               budget_usd=MAX_USD)     # Claude itself stops at this
         self.s["current"] = {"pane": pane.id, "key": pick["key"], "title": pick["title"],
                              "at": friction._iso(now), "drafting": True}
         self._save()
@@ -204,15 +206,22 @@ class Drafts:
             if age > 2 * CHECK_S or pane.state == "dead":
                 c["drafting"] = False
                 self._save()
+                self._lift(pane)
             return
-        usd = ((pane.usage or {}).get("cost") or {}).get("amount") or 0
-        over = (f"{MAX_MIN} minutes" if age > MAX_MIN * 60 else
-                f"${MAX_USD:.0f} of use" if usd > MAX_USD else None)
-        if over:
-            c["drafting"] = False
+        if age > MAX_MIN * 60 and not c.get("stopped"):
+            c["stopped"] = True
             self._save()
             pane.cancel()
-            pane.emit("note", {"text": f"Stopped: a draft gets {over}. What it had is on its branch."})
+            pane.emit("note", {"text": f"Stopped: a draft gets {MAX_MIN} minutes. "
+                                       f"What it had is on its branch."})
+
+    def _lift(self, pane):
+        """The budget was the draft's, not yours: a fresh process has none.
+        If the resume fails the pane stays paused, and a message resumes it."""
+        pane.budget_usd = None
+        if pane.state == "ready":
+            pane.pause()
+            pane.resume()
 
     def _end(self, how, rejected):
         c = self.s["current"]

@@ -37,7 +37,7 @@ SAME_STOP_S = 600           # a failed retry within this is the same stop
 NOTE_MAX = 280
 NOTES_KEEP = 500
 CACHE_S = 300
-NOT_FRICTION = ("closed",)
+NOT_FRICTION = ("closed", "draft-limit")
 _lock = threading.Lock()
 _cache = {}
 

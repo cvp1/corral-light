@@ -1379,6 +1379,7 @@ class Pane(_core.PaneBase):
 
     def _init_runtime(self):
         """Initialise every non-persisted field; shared by all construction paths."""
+        self.budget_usd = None           # a drafted fix's limit (drafts.py)
         self.error = None
         self.dead_cause = None            # "auth" when the login killed it
         self.dead_login = None            # the login (refresh expiry) it died under
@@ -2366,7 +2367,15 @@ class Pane(_core.PaneBase):
             self._record_pid()
             info = self.client.initialize()
             self._note_caps(info)
-            new = self.client.new_session_full(self.cwd, self._mcp_servers())
+            if self.budget_usd:
+                # Claude reports cost only when a turn ends, so only Claude can
+                # stop one part-way. It counts this process: a resume lifts it.
+                new = self.client.request("session/new", {
+                    "cwd": str(self.cwd), "mcpServers": self._mcp_servers() or [],
+                    "_meta": {"claudeCode": {"options": {"maxBudgetUsd": self.budget_usd}}}},
+                    timeout=120) or {}
+            else:
+                new = self.client.new_session_full(self.cwd, self._mcp_servers())
             self.acp_session = new.get("sessionId")
             self._absorb_config(new.get("configOptions") or [])
             if self.agent == "grok" and not self.config.get("model"):
@@ -3844,7 +3853,7 @@ class Manager(_core.ManagerBase):
     def create(self, agent, cwd, posture=DEFAULT_POSTURE, model=None, effort=None,
                role=None, role_sha=None, worktree=False, title=None,
                background=False, review_at_end=False, challenge_of=None,
-               review_tree=None, review_sandboxed=False):
+               review_tree=None, review_sandboxed=False, budget_usd=None):
         """`background`: a bulk spawner's pane (rig, panel, eval, schedule)
         starts minimized and restores itself when it needs the operator."""
         if agent.startswith("host:"):
@@ -3911,6 +3920,7 @@ class Manager(_core.ManagerBase):
             pane.challenge_of = challenge_of
             pane.review_tree = review_tree
             pane.review_sandboxed = bool(review_sandboxed)
+            pane.budget_usd = budget_usd
             self.panes[pane.id] = pane
         if worktree:
             try:
