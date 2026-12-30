@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 # Before anything imports sessions or hub (STATE binds at import): never the live store.
 from testkit.scratch import default_state  # noqa: E402
 default_state()
@@ -250,6 +251,44 @@ class HubLinkTest(unittest.TestCase):
         with self.assertRaises(hublink.Refused) as e:
             c.svc.remote_roster("office")
         self.assertIn("refused this hub's certificate", e.exception.reason)
+
+    def _slow_request(self, before):
+        """Every request waits first, so the other hub's verdict always lands
+        before it: the order a slow machine gives by chance."""
+        import http.client
+        real = http.client.HTTPSConnection.request
+
+        def request(conn, *a, **kw):
+            before()
+            return real(conn, *a, **kw)
+        p = mock.patch.object(http.client.HTTPSConnection, "request", request)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_a_refused_certificate_says_so_however_slow_the_machine(self):
+        self.pair()
+        c = Hub(self.tmp.name, "third").up()
+        self.addCleanup(c.svc.stop)
+        c.svc.join(self.a.svc.invite("see")["token"])   # so A still asks for certificates
+        self.a.svc.forget(self.bid)                # A unpairs; B does not know yet
+        self._slow_request(lambda: time.sleep(.3))
+        for _ in range(3):
+            with self.assertRaises(hublink.Refused) as e:
+                self.b.svc.remote_roster("office")
+            self.assertIn("refused this hub's certificate", e.exception.reason)
+
+    def test_a_real_drop_is_still_a_drop(self):
+        self.pair()
+
+        def drop():
+            raise ConnectionResetError(54, "Connection reset by peer")
+        self._slow_request(drop)
+        with mock.patch.object(hublink, "REFUSAL_WAIT", .5):
+            r = self.b.svc.remote_roster("office")     # A is up and still paired
+            self.assertFalse(r["reachable"])
+            self.assertIn("dropped", r["lastError"])
+            self.a.svc.stop()                          # and now A is gone
+            self.assertFalse(self.b.svc.remote_roster("office")["reachable"])
 
     def test_replay_protection_survives_a_restart(self):
         self.pair()
