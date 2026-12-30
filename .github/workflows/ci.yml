@@ -68,10 +68,34 @@ jobs:
     steps:
       - run: test "${{ needs.shard.result }}" = success && test "${{ needs.isolation.result }}" = success
 
+  # Does this change need the macOS job? Its runners are scarce (15-30 min
+  # waits), and most changes cannot reach what it tests. Only a clear "no"
+  # skips it: an error, or a file nothing accounts for, runs it. A push to
+  # master always runs it.
+  mac_needed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.ask.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: ask
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          [ -n "$BASE" ] || { echo "a push: always"; echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; }
+          answer=$(python3 tests/affected.py --mac --base "origin/$BASE")
+          echo "$answer" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "run=${answer%%[[:space:]]*}" >> "$GITHUB_OUTPUT"
+
   # The module sandbox on macOS (Seatbelt; docs/finops-macos-sandbox.md §6).
   # It must be available here: the sandboxed tests skip without it, so the
   # first step fails the job instead of letting them pass by skipping.
   macos:
+    needs: mac_needed
+    if: ${{ !cancelled() && needs.mac_needed.outputs.run != 'no' }}
     runs-on: macos-latest
     timeout-minutes: 20
     strategy:

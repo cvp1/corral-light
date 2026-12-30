@@ -23,6 +23,9 @@ corral_core/ (shared with full Corral) and the CI wiring (.github/) pick every
 run. tests/ci_shard.py and tests/ci_durations.json decide where a test runs,
 never whether it passes: they pick nothing but say so. Docs pick nothing.
 
+    python3 tests/affected.py --mac --base origin/master    yes or no, and why:
+                                               does CI need its macOS job? (mac_needed)
+
     import affected; affected.select(["panel.py"]) -> {"test_panel": "panel.py", ...}
 """
 import ast
@@ -40,6 +43,8 @@ UI_CHECK = "test_corral_light.EveryUiCallHasADefinition"
 ROUTE_CHECK = "test_corral_light.StructuralIndependence"
 EVERYTHING = ("corral_core/", ".github/")
 SPLIT_ONLY = ("tests/ci_shard.py", "tests/ci_durations.json")
+# What CI's macos job runs (.github/workflows/ci.yml; test_affected keeps them equal).
+MAC = ("test_modules", "test_module_fetch", "test_update", "test_testrunner")
 PATH_TOKEN = re.compile(r"[\w./-]+\.(?:py|js|mjs|css|html|json|svg|toml|sh)\b")
 
 
@@ -157,6 +162,34 @@ def select(changed):
     return picked
 
 
+def mac_needed(changed):
+    """(needed, why) for CI's macOS job. "No" has to be earned: every changed
+    file must be one the graph accounts for, and none may reach a MAC run.
+    select() stays silent about a file it does not know, which is fine for a
+    hint and wrong for a gate, so here an unknown file means yes."""
+    changed = [rel(c) for c in changed]
+    if not changed:
+        return True, "no changed files found, so nothing can be ruled out"
+    if "tests/affected.py" in changed:
+        return True, "tests/affected.py makes this decision"
+    picked = select(changed)
+    for r in MAC:
+        if r in picked:
+            return True, f"{picked[r]} reaches {r}"
+    idx, all_runs = _index(), runs()
+    known = {f"{SUITE}.py", *SPLIT_ONLY, *all_runs.values()}
+    for f in all_runs.values():
+        known |= set(deps(f, idx))
+    for c in changed:
+        if not (ROOT / c).is_file():
+            return True, f"{c} is gone, so what used it cannot be told"
+        # Prose is docs/ and the top-level *.md only: test_update reads a skill's.
+        prose = c.startswith("docs/") or (c.endswith(".md") and "/" not in c)
+        if not (c in known or c.startswith("static/") or prose):
+            return True, f"no test accounts for {c}"
+    return False, f"none of {len(changed)} changed files reaches " + ", ".join(MAC)
+
+
 def changed_files(base):
     """Committed since base, staged, unstaged, untracked; deletions count."""
     def git(*a):
@@ -183,7 +216,7 @@ def run(picked):
 
 def main(argv):
     base = "origin/master"
-    args, why, go = [], False, False
+    args, why, go, mac = [], False, False, False
     it = iter(argv)
     for a in it:
         if a == "--base":
@@ -192,9 +225,15 @@ def main(argv):
             why = True
         elif a == "--run":
             go = True
+        elif a == "--mac":
+            mac = True
         else:
             args.append(a)
     changed = args or changed_files(base)
+    if mac:
+        need, because = mac_needed(changed)
+        print(f"{'yes' if need else 'no'}\t{because}")
+        return 0
     picked = select(changed)
     if f"{SUITE}.py" in changed:
         print(f"# {SUITE}.py: the suite itself; run the class you changed as "

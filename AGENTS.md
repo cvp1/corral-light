@@ -69,6 +69,11 @@ python3 -m unittest test_browser_files \
 python3 tests/ci_shard.py run 1 4
 ```
 
+CI's macOS job runs on a pull request only if the change can reach what it
+tests (`python3 tests/affected.py --mac` says which, and why); anything it
+cannot account for runs it, and so does every push to master. A skipped macOS
+job is a pass.
+
 `test_corral_light.py` star-imports every other test module: running it
 locally runs everything. Run only the modules your change's imports select.
 
