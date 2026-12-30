@@ -32,6 +32,7 @@ import auth
 import claude_auth
 import hublink
 import lane_login
+import repair
 import modules
 import notify
 import webpush
@@ -255,6 +256,7 @@ def _login_signed_in(lane="claude"):
 # The vendor's own login, started on a click; its watch thread never blocks the tick.
 LOGINS = lane_login.logins(sessions.STATE, _login_signed_in)
 LOGIN = LOGINS["claude"]
+REPAIR = repair.Repair(on_done=lambda lane: sessions.AVAIL.invalidate())
 LOGIN_FROM = ("rail", "banner", "picker", "composer", "settings")
 
 # The observer tick: snapshot() every pane so dead or wedged adapters surface as
@@ -1125,6 +1127,7 @@ class Handler(BaseHTTPRequestHandler):
             full = (q.get("full") or ["0"])[0] in ("1", "true")
             out = MGR.state(since, full=full)
             out["claudeLogin"] = LOGIN.snapshot()
+            out["repair"] = REPAIR.snapshot()
             out["laneLogins"] = lane_login.view(LOGINS, full=not out.get("light"))
             # Module notices for the rail (plan §4.7): host-wide, so the full
             # document only, like claudeAuth; a poller's delta never has them.
@@ -1299,6 +1302,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(dictate.toggle(dictate.load()))
                 except dictate.DictateError as e:
                     return self._json({"error": str(e)[:300]}, 502)
+            if p == "/api/lane/repair":
+                return self._json(REPAIR.start(str(b.get("lane") or "")))
             if p == "/api/lane/login/cancel":
                 login = LOGINS.get(b.get("lane"))
                 if login is None:

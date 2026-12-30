@@ -9,13 +9,13 @@ Each row: (file, a piece of the message, how it is excused).
     reason: why no button should
     debt:   it should have one and does not. DEBT_MAX only ever goes down.
 """
-DEBT_MAX = 7
+DEBT_MAX = 6
 
 ROWS = (
     ("auth.py", "corral-light key enroll", "reason: this browser is not paired yet, so a button "
      "on it must not work; the terminal is the proof you are at the machine"),
     ("auth.py", "corral-light pair --break-glass", "reason: the recovery path past a lost key"),
-    ("codex_launcher.py", "npm install", "debt: a Fix it button that installs the adapter"),
+    ("codex_launcher.py", "npm install", "button: Fix it"),
     ("codex_launcher.py", "not logged in", "button: Sign in"),
     ("grok_launcher.py", "not logged in", "button: Sign in"),
     ("claude_auth.py", "Claude login expire", "button: Sign in"),

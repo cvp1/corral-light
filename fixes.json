@@ -1,1 +1,22 @@
-[]
+[
+ {
+  "cause": "usage-limit",
+  "shipped": "2026-12-30",
+  "what": "Carry on at the reset, or on another assistant"
+ },
+ {
+  "cause": "no-model",
+  "shipped": "2026-12-30",
+  "what": "Try again, in one tap"
+ },
+ {
+  "cause": "sign-in",
+  "shipped": "2026-12-30",
+  "what": "Sign in from the wall"
+ },
+ {
+  "cause": "unexplained",
+  "shipped": "2026-12-30",
+  "what": "Plain words and a next step on every stop"
+ }
+]

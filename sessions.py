@@ -24,6 +24,7 @@ import re
 
 import acp
 import claude_auth
+import stops
 import ledger
 import mcp
 import worktrees as _wt
@@ -1139,6 +1140,12 @@ def available_agents():
         note = _core.vendor_env_note(stripped)
         for item in out:
             item["envNote"] = note
+    # A missing adapter this host can put back (repair.py): the picker's Fix it.
+    import repair
+    for item in out:
+        if not item["available"] and item["key"] in repair.LANES and \
+                not AGENTS[item["key"]].get("_off") and repair.missing(item["key"]):
+            item["repair"] = True
     # Group every lane in one pass after all appends.
     for item in out:
         gid = _group_of(item["key"])
@@ -1375,6 +1382,7 @@ class Pane(_core.PaneBase):
         self.dead_cause = None            # "auth" when the login killed it
         self.dead_login = None            # the login (refresh expiry) it died under
         self.dead_sign_in = None          # the lane whose own login killed it
+        self.dead_stop = None             # why it stopped, and what to do (stops.py)
         self.events = []
         self.pending = {}                 # requestId -> the permission payload
         self.client = None
@@ -1648,7 +1656,7 @@ class Pane(_core.PaneBase):
                 self._generation += 1        # a new attachment; retire any stale drain
                 gen = self._generation
             self.error = None
-            self.dead_cause = self.dead_login = self.dead_sign_in = None
+            self.dead_cause = self.dead_login = self.dead_sign_in = self.dead_stop = None
             argv, env, strip = self._launch(spec, env)
             self.client = acp.AcpClient(argv, self.cwd, env=env, strip_env=strip,
                                         keeper=self._keeper_spec(), **self._bind(gen))
@@ -1953,7 +1961,7 @@ class Pane(_core.PaneBase):
         self.acp_session = None
         self.usage = {}
         self.error = None
-        self.dead_cause = self.dead_login = self.dead_sign_in = None
+        self.dead_cause = self.dead_login = self.dead_sign_in = self.dead_stop = None
         self.emit("cleared", {})
         # The cap still applies: a paused pane coming back is a new live one.
         self.mgr._reserve_live(self)
@@ -2072,7 +2080,7 @@ class Pane(_core.PaneBase):
                 self._generation += 1
                 gen = self._generation
             self.error = None
-            self.dead_cause = self.dead_login = self.dead_sign_in = None
+            self.dead_cause = self.dead_login = self.dead_sign_in = self.dead_stop = None
             self._expect_exit = False
             self.client = acp.AcpClient.reattach(k["sock"], k["pid"], self.cwd,
                                                  **self._bind(gen))
@@ -2299,6 +2307,15 @@ class Pane(_core.PaneBase):
                 print(f"corral-light: quota not written to the module feed: "
                       f"{type(e).__name__}", file=sys.stderr, flush=True)
 
+    def resume_at(self):
+        """The soonest armed "carry on" job for this stopped pane, or None."""
+        if self.state != "dead":
+            return None
+        jobs = getattr(getattr(self.mgr, "schedule", None), "jobs", None) or ()
+        return min((j["at"] for j in list(jobs) if j.get("pane_id") == self.id
+                    and j.get("action") == "resume" and not j.get("failed")
+                    and not j.get("paused")), default=None)
+
     def _dead(self, reason):
         """Record that the agent stopped on its own.
 
@@ -2322,6 +2339,8 @@ class Pane(_core.PaneBase):
             else:
                 self.error = lane_auth_remedy(self.agent, reason)
         self.dead_cause = cause
+        if reason or self.dead_stop is None:
+            self.dead_stop = stops.classify(reason)
         self.dead_sign_in = self.agent if own_login and auth_shaped else None
         self.dead_login = (claude_auth.status().get("refreshExpiresAt")
                            if cause else None)
@@ -3381,6 +3400,11 @@ class Pane(_core.PaneBase):
             "deadCause": getattr(self, "dead_cause", None),
             # The lane to sign in to when its own vendor login killed it.
             "signIn": getattr(self, "dead_sign_in", None),
+            "stop": getattr(self, "dead_stop", None),
+            "wantModel": getattr(self, "want_model", None),
+            "wantEffort": getattr(self, "want_effort", None),
+            # When it is set to carry on by itself (the stop card's button).
+            "resumeAt": self.resume_at(),
             "role": getattr(self, "role", None),
             # Set when the transcript was carried from another lane (port.py).
             "portedFrom": getattr(self, "ported_from", None),

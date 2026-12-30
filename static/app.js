@@ -916,6 +916,17 @@ function renderLog(p) {
         // Another vendor's own login (ChatGPT, Grok, Gemini): the same offer.
         else if (d.signIn && p.state === 'dead' && p.signIn === d.signIn)
           line.appendChild(laneSignInButton(p.signIn, 'banner', p.id));
+        if (p.state === 'dead' && p.stop && p.stop.say && isLastDead(p, e)) {
+          line.replaceChildren(el('div', 'stopsay', p.stop.say), ...line.childNodes);
+          const acts = el('div', 'facts');
+          if (p.resumable) {
+            const rb = el('button', 'fbtn', 'Resume');
+            rb.type = 'button'; rb.onclick = () => resumePane(p);
+            acts.appendChild(rb);
+          }
+          acts.append(...stopButtons(p));
+          if (acts.childNodes.length) line.append(acts);
+        }
         break;
       }
       // "Review at the end": an in-branch edit the hub allowed once. Always
@@ -1181,6 +1192,7 @@ function logSignature(p) {
   return [evs.length, evs.length ? evs[0].seq : 0, evs.length ? evs[evs.length - 1].seq : 0,
           S.detail.has(p.id) ? 1 : 0, LOG_CAP.get(p.id) || DEFAULT_LOG_CAP,
           p.state, (p.pending || []).join(','), p.deadCause || '', p.signIn || '', p.agent,
+          p.resumeAt || '', p.stop ? p.stop.cause + (S.repair || {}).state : '',
           isTerm(p) ? 1 : 0].join('|');
 }
 
@@ -4401,11 +4413,13 @@ function render() {
     if (p.state !== 'dead') continue;
     const c = el('div', 'ncard dead');
     c.appendChild(el('div', 't', `${p.title || p.label} — agent stopped`));
+    if (p.stop && p.stop.say) c.appendChild(el('div', 'stopsay', p.stop.say));
     c.appendChild(el('div', 'm', p.error || 'click to dismiss'));
     c.onclick = async () => {
       await forgetPane(p);
     };
-    if (p.resumable || p.deadCause === 'auth' || p.signIn) {
+    const more = stopButtons(p);
+    if (p.resumable || p.deadCause === 'auth' || p.signIn || more.length) {
       const acts = el('div', 'facts');
       // A login death: Sign in first; the pane resumes by itself after it.
       if (p.deadCause === 'auth' && p.agent === 'claude') acts.appendChild(signInButton('banner', p.id));
@@ -4415,6 +4429,7 @@ function render() {
         rb.onclick = async e => { e.stopPropagation(); await resumePane(p); };
         acts.appendChild(rb);
       }
+      acts.append(...more);
       c.appendChild(acts);
     }
     n.appendChild(c); items++;
@@ -5500,6 +5515,10 @@ async function refresh() {
   // A light delta leaves out `saved` and `installed`: keep the last ones.
   for (const [k, v] of Object.entries(d.laneLogins || {}))
     S.laneLogins = { ...S.laneLogins, [k]: { ...(S.laneLogins || {})[k], ...v } };
+  const was = (S.repair || {}).state;
+  S.repair = d.repair || null;
+  if (was === 'running' && S.repair && S.repair.state !== 'running')
+    toast(S.repair.state === 'done' ? 'installed; you can resume now' : S.repair.why, S.repair.state !== 'done');
   renderLogins();
   followLogins();
   S.agentGroups = d.agentGroups || S.agentGroups || {};
@@ -5750,7 +5769,8 @@ function cancelLoginButton(lane) {
 let loginTimer = null;
 function followLogins() {
   clearTimeout(loginTimer);
-  if (!Object.values(S.laneLogins || {}).some(l => l.state === 'running')) return;
+  if ((S.repair || {}).state !== 'running' &&
+      !Object.values(S.laneLogins || {}).some(l => l.state === 'running')) return;
   loginTimer = setTimeout(async () => {
     try { await refresh(); } catch { followLogins(); }   // refresh() re-arms it
   }, 2000);
@@ -6434,6 +6454,10 @@ function wireDialog() {
         line.appendChild(a.key === 'claude' ? signInButton('picker')
                                             : laneSignInButton(a.key, 'picker'));
       }
+      for (const a of S.agents.filter(x => x.repair)) {
+        const line = si.appendChild(el('span', 'signinline'));
+        line.append(el('span', null, `${a.label}: a part is missing `), repairButton(a.key));
+      }
     }
     // The folder field and its suggestions follow the machine.
     const fillCwd = () => {
@@ -6957,7 +6981,71 @@ async function openChanges(p) {
   await load();
 }
 
-async function openPort(src) {
+/* What to do about a stop, one button per action the hub named (stops.py).
+ * Sign in and Resume have buttons of their own where this is drawn. */
+const CARRY_ON = 'The usage limit has reset. Carry on from where you stopped.';
+function isLastDead(p, ev) {
+  for (let i = p.events.length - 1; i >= 0; i--)
+    if (p.events[i].kind === 'dead') return p.events[i] === ev;
+  return false;
+}
+function stopButtons(p) {
+  const st = p.stop, out = [];
+  if (!st || p.remote) return out;
+  const add = (label, title, run) => {
+    const b = el('button', 'fbtn', label);
+    b.type = 'button'; b.title = title;
+    b.onclick = async e => {
+      e.stopPropagation(); b.disabled = true;
+      try { await run(); } catch (err) { toast(err.message, true); } finally { b.disabled = false; }
+    };
+    out.push(b);
+    return b;
+  };
+  const clock = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (st.actions.includes('resume-at') && p.resumable && featOn('schedule')) {
+    if (p.resumeAt) {
+      add(`Carries on at ${clock(p.resumeAt)}`, 'already set; change it in Settings, Scheduled jobs',
+          async () => {}).disabled = true;
+    } else if (Date.parse(st.resetAt) > Date.now()) {
+      add(`Carry on at ${clock(st.resetAt)}`, `when the limit resets, sends: "${CARRY_ON}"`, async () => {
+        await api('/api/session/schedule/add', { action: 'resume', pane: p.id, when: st.resetAt,
+                                                 prompt: CARRY_ON });
+        await refresh();
+      });
+    }
+  }
+  if (st.actions.includes('carry') && p.resumable && featOn('port'))
+    add('Carry to another…', 'a fresh conversation that reads this transcript; you see it before it goes',
+        () => openPort(p, st.cause === 'usage-limit'));
+  // Nothing was said yet, so the same start again loses nothing.
+  if (!p.resumable && !p.worktree && (st.actions.includes('again') || st.actions.includes('resume')))
+    add('Try again', 'starts the same assistant in the same folder', async () => {
+      await api('/api/session/new', { agent: p.agent, cwd: p.cwd, posture: p.posture,
+                                      model: p.wantModel || '', effort: p.wantEffort || '' });
+      await forgetPane(p);
+    });
+  if (st.actions.includes('repair')) out.push(repairButton(p.agent));
+  return out;
+}
+
+function repairButton(lane) {
+  const busy = (S.repair || {}).state === 'running';
+  const b = el('button', 'fbtn', busy ? 'Installing…' : 'Fix it');
+  b.type = 'button'; b.disabled = busy;
+  b.title = 'installs the missing part on the hub machine';
+  b.onclick = async e => {
+    e.stopPropagation(); b.disabled = true; b.textContent = 'Installing…';
+    try {
+      const r = await api('/api/lane/repair', { lane });
+      toast(r.why, !r.ok);
+      await refresh();
+    } catch (err) { toast(err.message, true); }
+  };
+  return b;
+}
+
+async function openPort(src, elsewhere) {
   const dlg = $('#portdlg'), sel = $('#p-agent'), go = $('#p-go');
   sel.replaceChildren();
   for (const a of S.agents.filter(a => a.available && !a.key.startsWith('host:'))) {
@@ -6965,7 +7053,10 @@ async function openPort(src) {
   }
   // Start on the source's own lane when it can take the carry (the common case
   // is a fresh pane on the same agent).
-  if ([...sel.options].some(o => o.value === src.agent)) sel.value = src.agent;
+  const others = [...sel.options].filter(o => o.value !== src.agent);
+  // Out of allowance here: start on another assistant instead.
+  if (elsewhere && others.length) sel.value = others[0].value;
+  else if ([...sel.options].some(o => o.value === src.agent)) sel.value = src.agent;
   const fillCfg = () => {
     const cat = (S.catalog || {})[sel.value] || {};
     const d = carryDefaults(src, sel.value, S.panes ? S.panes.values() : [], quickPreset());
