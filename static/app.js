@@ -918,7 +918,14 @@ function renderLog(p) {
           line.appendChild(laneSignInButton(p.signIn, 'banner', p.id));
         if (p.state === 'dead' && p.stop && p.stop.say && isLastDead(p, e)) {
           line.replaceChildren(el('div', 'stopsay', p.stop.say), ...line.childNodes);
-          line.append(...stopButtons(p));
+          const acts = el('div', 'facts');
+          if (p.resumable) {
+            const rb = el('button', 'fbtn', 'Resume');
+            rb.type = 'button'; rb.onclick = () => resumePane(p);
+            acts.appendChild(rb);
+          }
+          acts.append(...stopButtons(p));
+          if (acts.childNodes.length) line.append(acts);
         }
         break;
       }
