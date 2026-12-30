@@ -72,7 +72,7 @@ class DraftLimits(unittest.TestCase):
     def tick(self, **later):
         self.now += timedelta(**later)
         self.d._next = 0
-        self.d.tick()
+        drafts.tick(types.SimpleNamespace(drafts=self.d))
 
     def last(self):
         return list(self.mgr.panes.values())[-1]

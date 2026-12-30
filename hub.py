@@ -38,6 +38,7 @@ import notify
 import webpush
 import sessions
 import dictate
+import drafts
 import features
 import worktrees
 from corral_core import edge
@@ -298,7 +299,7 @@ def _observe_once():
     except Exception:                              # noqa: BLE001
         _TICK["errors"] += 1
     if features.is_on("friction"):
-        MGR.drafts.tick()                          # never raises
+        drafts.tick(MGR)                           # never raises
     # A card nobody answered gets one more alert (remind_due).
     try:
         _remind_once()

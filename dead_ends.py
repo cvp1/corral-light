@@ -20,6 +20,7 @@ ROWS = (
     ("grok_launcher.py", "not logged in", "button: Sign in"),
     ("claude_auth.py", "Claude login expire", "button: Sign in"),
     ("claude_auth.py", "could not read the Claude login", "button: Sign in"),
+    ("drafts.py", "Draft ONE small", "reason: the brief an agent reads, not shown as a step for you"),
     ("claude_login.py", "sign-in opens", "reason: refused because you are on another device"),
     ("claude_login.py", "no display to open", "reason: this machine cannot show a browser"),
     ("claude_login.py", "CLI was not found", "reason: Corral does not install vendors' own apps"),

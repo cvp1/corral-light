@@ -81,6 +81,14 @@ def brief(pick):
     return BRIEF.format(what=pick["what"], data=data, protected=", ".join(PROTECTED))
 
 
+def tick(mgr):
+    """The hub's door. A failure here is printed, never the hub's problem."""
+    try:
+        mgr.drafts.tick()
+    except Exception as e:                          # noqa: BLE001
+        print(f"corral-light: drafts: {type(e).__name__}: {str(e)[:200]}", flush=True)
+
+
 class Drafts:
     """Owned by the Manager; ticked by the hub's observer."""
 
@@ -146,18 +154,15 @@ class Drafts:
 
     # ── the tick ──────────────────────────────────────────────────────────
     def tick(self):
-        """Cheap; does real work at most every CHECK_S. Never raises."""
+        """Cheap; does real work at most every CHECK_S."""
         if time.monotonic() < self._next:
             return
         self._next = time.monotonic() + CHECK_S
-        try:
-            with self._lock:
-                if self.s["current"]:
-                    self._follow(self.s["current"])
-                elif self.s["on"]:
-                    self._maybe_start()
-        except Exception as e:                      # noqa: BLE001 — never the hub's problem
-            print(f"corral-light: drafts: {type(e).__name__}: {str(e)[:200]}", flush=True)
+        with self._lock:
+            if self.s["current"]:
+                self._follow(self.s["current"])
+            elif self.s["on"]:
+                self._maybe_start()
 
     def _maybe_start(self):
         now = self.clock()
