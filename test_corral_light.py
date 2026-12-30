@@ -4515,6 +4515,7 @@ from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
 from test_friction import (TheTable as StopTable, TheCount as FrictionCount,  # noqa: F401,E402
                            TheBrowserHalf as FrictionPage)
 from test_dead_ends import NoDeadEnds                      # noqa: F401,E402
+from test_rail_foot import TheBottomLeftButtons    # noqa: F401,E402
 from test_drafts import DraftLimits, TheBudgetReachesClaude, TheProtectedFiles    # noqa: F401,E402
 from test_stop_actions import TheStop, TheRepair, TheStopCard  # noqa: F401,E402
 from test_lane_login import (BackgroundLogin, TheChild,  # noqa: F401,E402
