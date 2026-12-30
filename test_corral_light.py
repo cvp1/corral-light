@@ -4508,7 +4508,8 @@ from test_consult import (WaitTurn, Attribution, HubEventOrder,  # noqa: F401,E4
 from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
                                Route as LoginRoute, Tick, FindsTheCli,
                                TheBrowserHalf)
-from test_friction import TheTable as StopTable, TheCount as FrictionCount  # noqa: F401,E402
+from test_friction import (TheTable as StopTable, TheCount as FrictionCount,  # noqa: F401,E402
+                           TheBrowserHalf as FrictionPage)
 from test_dead_ends import NoDeadEnds                      # noqa: F401,E402
 from test_lane_login import (BackgroundLogin, TheChild,  # noqa: F401,E402
                              LaneRoutes, OwnLoginResume)

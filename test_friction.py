@@ -5,6 +5,8 @@
 """
 import json
 import os
+import shutil
+import subprocess
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -163,6 +165,16 @@ class TheCount(unittest.TestCase):
         self.assertIsNone(friction.job(self.report(), self.state))
         friction.add_note(self.state, "x")
         self.assertIn("annoying", friction.job(self.report(), self.state))
+
+
+class TheBrowserHalf(unittest.TestCase):
+    def test_the_page(self):
+        node = shutil.which("node")
+        if not node:
+            raise unittest.SkipTest("node absent: selftest_friction.mjs did NOT run")
+        r = subprocess.run([node, str(Path(__file__).resolve().parent / "selftest_friction.mjs")],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":
