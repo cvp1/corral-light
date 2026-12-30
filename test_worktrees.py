@@ -2881,6 +2881,23 @@ class BugBash2Hub(LifecycleCase):
         self.assertTrue(old.alive, "the refusal cost the agent")
         self.assertEqual(self.entry(p)["phase"], "active")
 
+    def test_a_folder_scan_that_misses_the_live_git_does_not_cost_the_agent(self):
+        p = self.pane()
+        snap = self.mgr.worktree_snapshot(p.id)
+        idx = wt._index_path(self.entry(p)["path"])
+        live = _hold_lock_open(self, idx, self.tmp)
+        old, real = p.client, wt.processes_in
+
+        def misses(path):
+            return [h for h in real(path) if h[0] != live.pid or str(path).endswith(".lock")]
+        with mock.patch.object(wt, "processes_in", misses), \
+                self.assertRaises(wt.Refused) as cm:
+            self.mgr.worktree_discard(p.id, snap["tree"])
+        self.assertEqual(cm.exception.reason, "busy")
+        self.assertTrue(old.alive, "the refusal cost the agent")
+        self.assertIs(p.client, old)
+        self.assertIsNone(live.poll())
+
     # Gemini: with the agent already dead, its abandoned lock made Discard time out.
     def test_BB2_16_a_dead_agents_abandoned_lock_does_not_block_discard(self):
         p = self.pane()
