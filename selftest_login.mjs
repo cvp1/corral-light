@@ -151,6 +151,33 @@ for (const [pane, why] of [[liveClaude, 'a live Claude pane'], [codexDead, 'a co
         `a refusal did not toast its reason as an error: ${JSON.stringify(toasts)}`);
 }
 
+/* ── the other assistants: their own lane is named, Claude keeps its door ─── */
+{
+  const posts = [], toasts = [];
+  const S = { laneLogins: { codex: { state: 'idle', label: 'ChatGPT' }, grok: { state: 'running', label: 'Grok' } } };
+  const lib = new Function('el', 'S', 'api', 'toast', 'refresh',
+    `async ${fn('startLogin')} async ${fn('startLaneLogin')} ${fn('laneSignInButton')}
+     ${fn('cancelLoginButton')} ${fn('loginLine')} ${fn('loginStatus')}
+     return { laneSignInButton, cancelLoginButton, loginStatus };`)(
+    mk, S, async (path, body) => { posts.push({ path, body }); return { ok: true, why: 'w' }; },
+    (m, b) => toasts.push([m, !!b]), async () => {});
+  const ev = { stopPropagation() {} };
+  await lib.laneSignInButton('codex', 'banner', 'p3').onclick(ev);
+  await lib.laneSignInButton('claude', 'settings').onclick(ev);
+  await lib.cancelLoginButton('grok').onclick(ev);
+  check(JSON.stringify(posts) === JSON.stringify([
+    { path: '/api/lane/login', body: { lane: 'codex', from: 'banner', pane: 'p3' } },
+    { path: '/api/claude/login', body: { from: 'settings' } },
+    { path: '/api/lane/login/cancel', body: { lane: 'grok' } }]), `lane doors POSTed ${JSON.stringify(posts)}`);
+  check(lib.laneSignInButton('grok', 'settings').disabled, 'a second Grok sign-in is offered while one is open');
+  check(!lib.laneSignInButton('codex', 'settings').disabled, 'a Grok sign-in blocks the ChatGPT one');
+  // What cannot be checked never reads as signed in.
+  check(!/signed in|saved/.test(lib.loginStatus('gemini', { state: 'idle', saved: null })),
+        'an unknown sign-in reads as a good one');
+  check(lib.loginStatus('codex', { state: 'idle', saved: false }) === 'not signed in', 'a missing sign-in is not said');
+}
+check(/id="loginsbtn"/.test(html) && /id="logindlg"/.test(html), 'Settings has no Sign-ins page');
+
 /* ── the four doors exist ──────────────────────────────────────────────────── */
 check(/id="signinrow"/.test(html), 'the New dialog has no #signinrow for the picker door');
 check(/signInButton\('rail'\)/.test(src), 'the rail login card has no Sign in');

@@ -277,6 +277,8 @@ class StructuralIndependence(unittest.TestCase):
                          "/api/features",
                          # Starts the vendor's login for the Live tab's Claude lane; exact path only.
                          "/api/claude/login",
+                         # The same for every assistant, and its Cancel (lane_login.py).
+                         "/api/lane/login", "/api/lane/login/cancel",
                          # The installed modules' list (module seam, 2026-10-07).
                          "/api/modules",
                          # Hub links: this hub's links, peers, inbox (docs/HUB-LINKS.md).
@@ -4504,6 +4506,8 @@ from test_consult import (WaitTurn, Attribution, HubEventOrder,  # noqa: F401,E4
 from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
                                Route as LoginRoute, Tick, FindsTheCli,
                                TheBrowserHalf)
+from test_lane_login import (BackgroundLogin, TheChild,  # noqa: F401,E402
+                             LaneRoutes, OwnLoginResume)
 from test_drive import DriveTest                           # noqa: F401,E402
 from test_key_pairing import (T71_SameAssertionTwice,  # noqa: F401,E402
                               T711_ConcurrentFinishes, T72_Expiry, T73_Cap,
@@ -4518,7 +4522,8 @@ from test_key_pairing import (T71_SameAssertionTwice,  # noqa: F401,E402
 from test_lanes import (AFailingProbe, APassingProbe, TheLiveHub,  # noqa: F401,E402
                         AlreadyCurrent, Grok as LanesGrok,
                         Antigravity as LanesAntigravity, TheCheck as LanesCheck,
-                        TheCliVerb as LanesCliVerb, TheProbeReadsTheFullState)
+                        TheCliVerb as LanesCliVerb, TheProbeReadsTheFullState,
+                        TheHubLoadsTheSwap, RefreshHub)
 from test_launch import PairedUrl, HubUrl, BrowserSide, WindowsUnderWsl  # noqa: F401,E402
 from test_perf_paths import (HubContracts, AvailabilityWorker,  # noqa: F401,E402
                              EmitPerf, CookieKey, ConsultPaths)

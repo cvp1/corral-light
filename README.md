@@ -362,15 +362,21 @@ front of it; both are covered under [Security](#security).
 
 ## Signing in later
 
+On the hub's own machine, open **Settings → Sign-ins** and click **Sign in**.
+The assistant's own page opens in your browser, and the wall says when it is
+done. The same button is on a conversation that stopped because its sign-in
+lapsed; that conversation resumes by itself afterwards.
+
 Each assistant signs in with its own tool, as you, and keeps its own
-credential. Corral Light never sees a password or a token.
+credential. Corral Light never sees a password or a token. From another
+device, or with no display, run the command on the hub's machine instead:
 
 | Assistant | Command |
 |---|---|
 | Claude | `claude auth login` |
 | Grok | `grok login` (or `grok login --device-auth` with no display) |
 | ChatGPT | `CODEX_HOME=~/.config/corral-light/codex-home ~/tools/corral-light/spike/node_modules/.bin/codex login` |
-| Gemini | Open a Gemini conversation on the wall; the Google sign-in opens the first time. |
+| Gemini | `python3 lane_login.py run gemini`, in the Corral Light folder |
 
 `corral-light doctor` tells you which ones are done.
 
@@ -1119,10 +1125,10 @@ If an assistant works in its normal terminal tool but not in Corral Light:
 If the browser cannot connect, confirm that the server is running and that the browser uses the configured port.
 
 **A Claude pane stopped with `Authentication required`.** The Claude Code
-sign-in has lapsed (its refresh token expires after a few weeks). In a
-terminal run `claude auth login` — it opens your browser — and the pane
+sign-in has lapsed (its refresh token expires after a few weeks). Click
+**Sign in** on the pane, or run `claude auth login` in a terminal. The pane
 resumes by itself once you are signed in; the message that was in flight was
-not sent, so send it again. Typing `/login` inside a pane cannot do this.
+not sent, so send it again.
 The needs-you rail warns 48 hours before the sign-in expires, and the
 new-conversation dialog says so next to the Claude lane; `python3
 claude_auth.py` prints the same verdict (exit 0 ok, 3 expiring, 1 expired,

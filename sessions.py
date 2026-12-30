@@ -906,8 +906,9 @@ def lane_auth_remedy(agent, reason):
             cmd = login_command()
     except Exception:                              # noqa: BLE001 — wording only
         cmd = None
-    how = f"run `{cmd}` on the hub machine" if cmd else "sign in to it on the hub machine"
-    return (f"{label} is not signed in — {how}, then resume this pane. "
+    how = f" (or run `{cmd}` on the hub machine, then Resume)" if cmd else ""
+    return (f"{label} is not signed in — click Sign in{how}. The pane resumes by "
+            f"itself after a sign-in from here. "
             f"[{str(reason)[:160]}]")
 
 
@@ -1051,6 +1052,7 @@ def available_agents():
             reason = unavailable_reason()
             out.append({"key": key, "label": spec["label"],
                         "available": reason is None, "why": reason or "",
+                        "signIn": (reason or "").startswith("not logged in"),
                         # Same answer a live pane gives (argv lanes realize a posture).
                         "postureEnforced": posture_enforceable(spec),
                         "tools": bool(spec.get("tools"))})
@@ -1061,6 +1063,7 @@ def available_agents():
             reason = unavailable_reason()
             out.append({"key": key, "label": spec["label"],
                         "available": reason is None, "why": reason or "",
+                        "signIn": (reason or "").startswith("not logged in"),
                         # Same answer a live pane gives (argv lanes realize a posture).
                         "postureEnforced": posture_enforceable(spec),
                         "tools": bool(spec.get("tools"))})
@@ -1371,6 +1374,7 @@ class Pane(_core.PaneBase):
         self.error = None
         self.dead_cause = None            # "auth" when the login killed it
         self.dead_login = None            # the login (refresh expiry) it died under
+        self.dead_sign_in = None          # the lane whose own login killed it
         self.events = []
         self.pending = {}                 # requestId -> the permission payload
         self.client = None
@@ -1644,7 +1648,7 @@ class Pane(_core.PaneBase):
                 self._generation += 1        # a new attachment; retire any stale drain
                 gen = self._generation
             self.error = None
-            self.dead_cause = self.dead_login = None
+            self.dead_cause = self.dead_login = self.dead_sign_in = None
             argv, env, strip = self._launch(spec, env)
             self.client = acp.AcpClient(argv, self.cwd, env=env, strip_env=strip,
                                         keeper=self._keeper_spec(), **self._bind(gen))
@@ -1949,7 +1953,7 @@ class Pane(_core.PaneBase):
         self.acp_session = None
         self.usage = {}
         self.error = None
-        self.dead_cause = self.dead_login = None
+        self.dead_cause = self.dead_login = self.dead_sign_in = None
         self.emit("cleared", {})
         # The cap still applies: a paused pane coming back is a new live one.
         self.mgr._reserve_live(self)
@@ -2068,7 +2072,7 @@ class Pane(_core.PaneBase):
                 self._generation += 1
                 gen = self._generation
             self.error = None
-            self.dead_cause = self.dead_login = None
+            self.dead_cause = self.dead_login = self.dead_sign_in = None
             self._expect_exit = False
             self.client = acp.AcpClient.reattach(k["sock"], k["pid"], self.cwd,
                                                  **self._bind(gen))
@@ -2318,11 +2322,13 @@ class Pane(_core.PaneBase):
             else:
                 self.error = lane_auth_remedy(self.agent, reason)
         self.dead_cause = cause
+        self.dead_sign_in = self.agent if own_login and auth_shaped else None
         self.dead_login = (claude_auth.status().get("refreshExpiresAt")
                            if cause else None)
         with _state_lock(self):
             self.state = "dead"
-        self.emit("dead", {"reason": self.error, "cause": cause})
+        self.emit("dead", {"reason": self.error, "cause": cause,
+                           "signIn": self.dead_sign_in})
 
 
 
@@ -3373,6 +3379,8 @@ class Pane(_core.PaneBase):
             "resumable": bool(getattr(self, "acp_session", None)),
             # "auth" when a lapsed login killed it.
             "deadCause": getattr(self, "dead_cause", None),
+            # The lane to sign in to when its own vendor login killed it.
+            "signIn": getattr(self, "dead_sign_in", None),
             "role": getattr(self, "role", None),
             # Set when the transcript was carried from another lane (port.py).
             "portedFrom": getattr(self, "ported_from", None),
@@ -3602,6 +3610,26 @@ class Manager(_core.ManagerBase):
                     pass
                 acted["notified"] = st.get("why")
         return acted
+
+    def resume_signed_in(self, lane):
+        """After a confirmed sign-in to `lane`, resume the panes that died of
+        that lane's own login. One try each: a pane it kills again waits for
+        the next sign-in. Never raises."""
+        done = []
+        for p in [p for p in list(self.panes.values())
+                  if getattr(p, "state", None) == "dead"
+                  and getattr(p, "dead_sign_in", None) == lane
+                  and getattr(p, "acp_session", None)][:self.AUTO_RESUME_MAX]:
+            try:
+                p.resume()
+                if p.state != "dead":
+                    p.emit("note", {"text": "signed in again — this pane resumed by "
+                                            "itself; send your last message again "
+                                            "(it was not sent)"})
+                    done.append(p.id)
+            except Exception:                      # noqa: BLE001
+                pass
+        return done
 
     def port_preview(self, from_id, to_agent):
         """The exact pack a port would send, its sha, and who receives it.
