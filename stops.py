@@ -23,6 +23,9 @@ UNEXPLAINED = "unexplained"
 # First match wins. (cause, label, pattern, say, actions)
 ROWS = (
     ("closed", "Closed by you", r"closed by you", "", ()),
+    ("draft-limit", "A drafted fix reached its limit", r"Reached maximum budget",
+     "This draft used what a draft may use. What it had is on its branch; Resume "
+     "carries on without that limit.", ("resume",)),
     ("sign-in", "Signed out",
      r"Authentication required|login expired|is not signed in|not logged in|"
      r"OAuth session expired|could not be refreshed|-32000",

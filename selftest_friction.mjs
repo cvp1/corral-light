@@ -46,7 +46,17 @@ const rows = lib.fricRows({ days: 30, top: 'usage-limit',
   fixes: [{ what: 'w', shipped: '2026-12-30', verdict: 'too early' }] });
 check(rows.length === 3 && /bad/.test(rows[0].className) && /Usage limit reached · 3/.test(text(rows[0])), 'the leader is not marked');
 check(/no words/.test(text(rows[1])) && /Done/.test(text(rows[1])), 'a wordless tap cannot be closed');
-for (const id of ['annoybtn', 'fricbtn', 'fricdlg', 'fric-text', 'fric-list'])
+/* Drafted fixes: off says its limits, a self switch-off says why, a flip posts it. */
+const boxOf = r => r.kids[0].kids[0];
+const drow = new Function('el', 'api', 'renderFriction', '$', 'focusPane', `${fn('draftRow')} return draftRow;`)(
+  (t, c, x) => ({ ...mk(t, c, x), setAttribute() {} }), deps.api, async () => {}, () => mk('p'), () => {});
+const off = drow({ on: false, why: '', current: null, limits: 'You review and commit.' });
+check(!boxOf(off).checked && /You review and commit/.test(text(off)), 'off does not say its limits');
+boxOf(off).checked = true; await boxOf(off).onchange();
+check(posts.at(-1)[0] === '/api/friction/drafts' && posts.at(-1)[1].on === true, 'the switch posts nothing');
+check(/you discarded/.test(text(drow({ on: false, why: 'you discarded 2', current: null, limits: 'x' }))), 'no reason shown');
+check(/Open/.test(text(drow({ on: true, why: '', current: { pane: 'p', what: 'w' }, limits: 'x' }))), 'an open draft cannot be opened');
+for (const id of ['annoybtn', 'fricbtn', 'fricdlg', 'fric-text', 'fric-list', 'fric-draft'])
   check(html.includes(`id="${id}"`), 'missing #' + id);
 if (bad) process.exit(1);
 console.log('friction selftest: ok');

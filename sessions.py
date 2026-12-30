@@ -8,6 +8,7 @@ posture is set by Corral, never inherited from the host's ambient config.
 """
 import contextlib
 import hashlib
+import functools
 import json
 import os
 import queue
@@ -1378,6 +1379,7 @@ class Pane(_core.PaneBase):
 
     def _init_runtime(self):
         """Initialise every non-persisted field; shared by all construction paths."""
+        self.budget_usd = None           # a drafted fix's limit (drafts.py)
         self.error = None
         self.dead_cause = None            # "auth" when the login killed it
         self.dead_login = None            # the login (refresh expiry) it died under
@@ -2365,7 +2367,15 @@ class Pane(_core.PaneBase):
             self._record_pid()
             info = self.client.initialize()
             self._note_caps(info)
-            new = self.client.new_session_full(self.cwd, self._mcp_servers())
+            if self.budget_usd:
+                # Claude reports cost only when a turn ends, so only Claude can
+                # stop one part-way. It counts this process: a resume lifts it.
+                new = self.client.request("session/new", {
+                    "cwd": str(self.cwd), "mcpServers": self._mcp_servers() or [],
+                    "_meta": {"claudeCode": {"options": {"maxBudgetUsd": self.budget_usd}}}},
+                    timeout=120) or {}
+            else:
+                new = self.client.new_session_full(self.cwd, self._mcp_servers())
             self.acp_session = new.get("sessionId")
             self._absorb_config(new.get("configOptions") or [])
             if self.agent == "grok" and not self.config.get("model"):
@@ -3843,7 +3853,7 @@ class Manager(_core.ManagerBase):
     def create(self, agent, cwd, posture=DEFAULT_POSTURE, model=None, effort=None,
                role=None, role_sha=None, worktree=False, title=None,
                background=False, review_at_end=False, challenge_of=None,
-               review_tree=None, review_sandboxed=False):
+               review_tree=None, review_sandboxed=False, budget_usd=None):
         """`background`: a bulk spawner's pane (rig, panel, eval, schedule)
         starts minimized and restores itself when it needs the operator."""
         if agent.startswith("host:"):
@@ -3910,6 +3920,7 @@ class Manager(_core.ManagerBase):
             pane.challenge_of = challenge_of
             pane.review_tree = review_tree
             pane.review_sandboxed = bool(review_sandboxed)
+            pane.budget_usd = budget_usd
             self.panes[pane.id] = pane
         if worktree:
             try:
@@ -4386,8 +4397,26 @@ class Manager(_core.ManagerBase):
             return _wt.fit_review(snap)       # the encoded response fits its cap
         return self._worktree_action(pane_id, go, drain_after=True)
 
+    @functools.cached_property
+    def drafts(self):
+        """Drafted fixes, off by default (drafts.py)."""
+        import drafts
+        return drafts.Drafts(self, STATE / "drafts.json")
+
+    def _draft_guard(self, p, e, treeish):
+        """A drafted fix (drafts.py) never lands a change to sign-in, the
+        permission gate or its own limits, even on the operator's click."""
+        import drafts
+        if self.drafts.is_draft(p.id):
+            bad = drafts.protected(_wt.changed_paths(e, treeish))
+            if bad:
+                raise _wt.Refused("protected", "a drafted fix may not change "
+                                  f"{', '.join(bad[:4])}; ask the agent to undo that, "
+                                  f"or make the change in a conversation of your own")
+
     def worktree_commit(self, pane_id, tree, head, index_id, message, shown=None):
         def go(p, e):
+            self._draft_guard(p, e, tree)
             # Commit is the review only if the branch is still what the
             # dialog showed: its digest just before committing, and the files
             # too big for the tree (which commit_tree cannot see) unchanged
@@ -4477,6 +4506,7 @@ class Manager(_core.ManagerBase):
 
     def worktree_publish(self, pane_id, oid, tree, remote, push_url, pr=None):
         def go(p, e):
+            self._draft_guard(p, e, oid)
             r = _wt.push(e, remote, push_url, oid, tree, registry=self.worktree_registry())
             if pr:
                 r.update(_wt.open_pr(self.worktree_entry(p), pr.get("title") or "",

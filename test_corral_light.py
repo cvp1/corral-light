@@ -290,7 +290,9 @@ class StructuralIndependence(unittest.TestCase):
                          # that machine only. Never a microphone anywhere else.
                          "/api/dictate",
                          # What gets in the way (friction.py): the report, and one note.
-                         "/api/friction", "/api/friction/note"}
+                         "/api/friction", "/api/friction/note",
+                         # The switch for drafted fixes (drafts.py), off by default.
+                         "/api/friction/drafts"}
         for r in routes:
             if r in allowed_exact or r.startswith(allowed_prefixes):
                 continue
@@ -4513,6 +4515,7 @@ from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
 from test_friction import (TheTable as StopTable, TheCount as FrictionCount,  # noqa: F401,E402
                            TheBrowserHalf as FrictionPage)
 from test_dead_ends import NoDeadEnds                      # noqa: F401,E402
+from test_drafts import DraftLimits, TheBudgetReachesClaude, TheProtectedFiles    # noqa: F401,E402
 from test_stop_actions import TheStop, TheRepair, TheStopCard  # noqa: F401,E402
 from test_lane_login import (BackgroundLogin, TheChild,  # noqa: F401,E402
                              LaneRoutes, OwnLoginResume)

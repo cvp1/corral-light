@@ -388,6 +388,12 @@ friction`) counts what stopped your conversations in the last 30 days and
 names one thing to fix. It keeps counts and causes, never a prompt or an
 answer, and nothing leaves your machine.
 
+**Draft fixes for me**, on the same page, is off until you switch it on. It
+lets Claude draft a fix for the leading problem, or for something you said
+was annoying, on its own branch of this repository. Your note goes to Claude
+as part of the brief. You review and commit; it merges nothing, runs one at a
+time, and switches itself off after two you discard.
+
 ## Honest limits
 
 - **Three install paths.** The one-line installer is for Linux; Windows runs
