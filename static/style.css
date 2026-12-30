@@ -1232,15 +1232,6 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
   background:var(--raise)}
 
 @media(min-width:821px){
-  /* Two rows, so nothing competes for one 184px line (test_rail_foot.py):
-     status and appearance, then Settings and "This was annoying". */
-  .app:not(.lshut) .foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px}
-  .app:not(.lshut) .foot .conn{order:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .app:not(.lshut) .foot .themes{order:2}
-  .app:not(.lshut) .foot #setbtn{order:3}
-  .app:not(.lshut) .foot #annoybtn{order:4}
-  .app:not(.lshut) .foot .setbtn{justify-content:center}
-  .feat-off-friction .app:not(.lshut) .foot #setbtn{grid-column:1/-1}
   .app.lshut .rail.left{position:relative;z-index:30;overflow:visible}
   .app.lshut .brand{justify-content:center;padding:12px 0 10px}
   .app.lshut .brandmark{cursor:pointer}
@@ -1269,6 +1260,15 @@ dialog#revdlg{max-width:none;width:min(1400px,96vw);height:min(920px,calc(100vh 
   .app.lshut .conn.off{background:var(--rust)}
   .app.lshut .appearance-chevron{display:none}
   .app.lshut .rail.left .theme-menu{right:auto;left:-6px}
+  /* Two rows, so nothing competes for one 184px line (test_rail_foot.py):
+     status and appearance, then Settings and "This was annoying". */
+  .app:not(.lshut) .foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px}
+  .app:not(.lshut) .foot .conn{order:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app:not(.lshut) .foot .themes{order:2}
+  .app:not(.lshut) .foot #setbtn{order:3}
+  .app:not(.lshut) .foot #annoybtn{order:4}
+  .app:not(.lshut) .foot .setbtn{justify-content:center}
+  .feat-off-friction .app:not(.lshut) .foot #setbtn{grid-column:1/-1}
 }
 .roster > .rit:not(.arc).on:not(:hover) .more:not(:focus-visible){opacity:0}
 
