@@ -31,7 +31,7 @@ if sys.version_info < (3, 9):
 import auth
 import claude_auth
 import hublink
-import claude_login
+import lane_login
 import modules
 import notify
 import webpush
@@ -241,16 +241,21 @@ CODE_STAT = _code_stat()
 CODE_FINGERPRINT = _code_fingerprint()
 
 
-def _login_signed_in():
+def _login_signed_in(lane="claude"):
     """On a confirmed sign-in, re-read the credential now and revive affected panes."""
-    claude_auth.status(force=True)
-    sessions.AVAIL.invalidate()        # the picker's Claude row, without waiting a period
-    MGR.auth_sweep()
+    if lane == "claude":
+        claude_auth.status(force=True)
+    sessions.AVAIL.invalidate()        # the picker's row, without waiting a period
+    if lane == "claude":
+        MGR.auth_sweep()
+    else:
+        MGR.resume_signed_in(lane)
 
 
 # The vendor's own login, started on a click; its watch thread never blocks the tick.
-LOGIN = claude_login.Login(sessions.STATE, on_success=_login_signed_in)
-LOGIN_FROM = ("rail", "banner", "picker", "composer")
+LOGINS = lane_login.logins(sessions.STATE, _login_signed_in)
+LOGIN = LOGINS["claude"]
+LOGIN_FROM = ("rail", "banner", "picker", "composer", "settings")
 
 # The observer tick: snapshot() every pane so dead or wedged adapters surface as
 # state edges. Its own liveness is /health's tick_age_s, for an outside watcher.
@@ -1117,6 +1122,7 @@ class Handler(BaseHTTPRequestHandler):
             full = (q.get("full") or ["0"])[0] in ("1", "true")
             out = MGR.state(since, full=full)
             out["claudeLogin"] = LOGIN.snapshot()
+            out["laneLogins"] = lane_login.view(LOGINS, full=not out.get("light"))
             # Module notices for the rail (plan §4.7): host-wide, so the full
             # document only, like claudeAuth; a poller's delta never has them.
             if not out.get("light"):
@@ -1281,12 +1287,22 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(dictate.toggle(dictate.load()))
                 except dictate.DictateError as e:
                     return self._json({"error": str(e)[:300]}, 502)
-            if p == "/api/claude/login":
+            if p == "/api/lane/login/cancel":
+                login = LOGINS.get(b.get("lane"))
+                if login is None:
+                    return self._json({"error": "no such assistant"}, 404)
+                if not self._local_human():
+                    return self._json({"error": "cancel it on the machine it opened on"}, 403)
+                return self._json(login.cancel("browser"))
+            if p in ("/api/claude/login", "/api/lane/login"):
+                login = LOGIN if p == "/api/claude/login" else LOGINS.get(b.get("lane"))
+                if login is None:
+                    return self._json({"error": "no such assistant"}, 404)
                 # Only allow-listed values describe the requester; no request text.
                 where = b.get("from") if b.get("from") in LOGIN_FROM else None
                 pane = b.get("pane") if b.get("pane") in MGR.panes else None
                 who = f"pane {pane}" if pane else "browser"
-                r = LOGIN.start(f"{who} ({where})" if where else who,
+                r = login.start(f"{who} ({where})" if where else who,
                                 local=self._local_human())
                 return self._json(r, 200 if r["state"] != "refused" else 403)
             if p == "/api/session/new" and b.get("host"):

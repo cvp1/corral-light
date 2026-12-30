@@ -208,6 +208,8 @@
         <span class="sg">◷</span><span class="st">Scheduled jobs</span><span class="sd">turn them on or off, or delete them</span></button>
       <button class="setrow" id="hubsbtn" type="button">
         <span class="sg">⇆</span><span class="st">Other hubs</span><span class="sd">what the paired hubs are working on; offer them work</span></button>
+      <button class="setrow" id="loginsbtn" type="button">
+        <span class="sg">⎆</span><span class="st">Sign-ins</span><span class="sd">Claude, ChatGPT, Grok, Gemini: sign in, or sign in again</span></button>
       <button class="setrow" id="seckeysbtn" type="button">
         <span class="sg">⚿</span><span class="st">Security keys</span><span class="sd">enroll a key for signing in</span></button>
       <button class="setrow hide" id="pushbtn" type="button">
@@ -217,6 +219,19 @@
       <button class="setrow" id="keysbtn" type="button">
         <span class="sg">?</span><span class="st">Keyboard shortcuts</span><span class="sd">also the ? key</span></button>
     </div>
+    <menu>
+      <button value="cancel" class="btn">Close</button>
+    </menu>
+  </form>
+</dialog>
+
+<!-- Each assistant's own login (lane_login.py), started here, done in the browser. -->
+<dialog id="logindlg">
+  <form method="dialog" class="dlg sched">
+    <h2>Sign-ins</h2>
+    <p class="hint">Sign in opens the assistant's own page in the browser on the hub's
+      machine. Corral never sees the password or the token.</p>
+    <div id="login-list" class="schedlist"></div>
     <menu>
       <button value="cancel" class="btn">Close</button>
     </menu>

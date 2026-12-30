@@ -912,6 +912,9 @@ function renderLog(p) {
         // must not offer a button for a login that already came back.
         if (d.cause === 'auth' && p.agent === 'claude' && p.state === 'dead' &&
             p.deadCause === 'auth') line.appendChild(signInButton('banner', p.id));
+        // Another vendor's own login (ChatGPT, Grok, Gemini): the same offer.
+        else if (d.signIn && p.state === 'dead' && p.signIn === d.signIn)
+          line.appendChild(laneSignInButton(p.signIn, 'banner', p.id));
         break;
       }
       // "Review at the end": an in-branch edit the hub allowed once. Always
@@ -1176,7 +1179,7 @@ function logSignature(p) {
   const evs = p.events || [];
   return [evs.length, evs.length ? evs[0].seq : 0, evs.length ? evs[evs.length - 1].seq : 0,
           S.detail.has(p.id) ? 1 : 0, LOG_CAP.get(p.id) || DEFAULT_LOG_CAP,
-          p.state, (p.pending || []).join(','), p.deadCause || '', p.agent,
+          p.state, (p.pending || []).join(','), p.deadCause || '', p.signIn || '', p.agent,
           isTerm(p) ? 1 : 0].join('|');
 }
 
@@ -4357,6 +4360,7 @@ function render() {
     if (said) c.appendChild(el('div', 'fnote', said));
     const acts = el('div', 'facts');
     acts.appendChild(signInButton('rail'));
+    if ((S.claudeLogin || {}).state === 'running') acts.appendChild(cancelLoginButton('claude'));
     c.appendChild(acts);
     n.appendChild(c); items++;
   }
@@ -4400,10 +4404,11 @@ function render() {
     c.onclick = async () => {
       await forgetPane(p);
     };
-    if (p.resumable || p.deadCause === 'auth') {
+    if (p.resumable || p.deadCause === 'auth' || p.signIn) {
       const acts = el('div', 'facts');
       // A login death: Sign in first; the pane resumes by itself after it.
       if (p.deadCause === 'auth' && p.agent === 'claude') acts.appendChild(signInButton('banner', p.id));
+      if (p.signIn) acts.appendChild(laneSignInButton(p.signIn, 'banner', p.id));
       if (p.resumable) {
         const rb = el('button', 'fbtn', 'Resume');
         rb.onclick = async e => { e.stopPropagation(); await resumePane(p); };
@@ -5415,6 +5420,11 @@ async function refresh() {
   if ('moduleNotices' in d) S.moduleNotices = d.moduleNotices || null;
   if ('featuresOff' in d) applyFeatOff(d.featuresOff);
   S.claudeLogin = d.claudeLogin || null;
+  // A light delta leaves out `saved` and `installed`: keep the last ones.
+  for (const [k, v] of Object.entries(d.laneLogins || {}))
+    S.laneLogins = { ...S.laneLogins, [k]: { ...(S.laneLogins || {})[k], ...v } };
+  renderLogins();
+  followLogins();
   S.agentGroups = d.agentGroups || S.agentGroups || {};
   S.catalog = d.catalog || S.catalog || {};
   S.defaultCwd = d.defaultCwd || S.defaultCwd || '';
@@ -5540,7 +5550,7 @@ function connect() {
     if ((p.queued || []).length &&
         ['cancelled', 'paused', 'cleared', 'dead', 'resumed', 'note'].includes(ev.kind))
       refresh().catch(() => {});
-    if (ev.kind === 'dead') { p.state = 'dead'; p.error = d.reason; p.deadCause = d.cause || null; }
+    if (ev.kind === 'dead') { p.state = 'dead'; p.error = d.reason; p.deadCause = d.cause || null; p.signIn = d.signIn || null; }
     if (ev.kind === 'closed') { p.state = 'dead'; p.error = null; refresh(); }
     if (ev.kind === 'ready') p.state = 'ready';
     // Server-observed state edges (busy→uncertain, detected dead).
@@ -5596,8 +5606,8 @@ function rigRefusedRows(e) {
   return rows;
 }
 
-/* Sign in runs the vendor's own login (`claude auth login`) in a window on the
- * hub's screen; the hub never sees a URL, code or token. `/login` in the composer
+/* Sign in runs the vendor's own login on the hub's machine, which opens the
+ * browser there; the hub never sees a URL, code or token. `/login` in the composer
  * is a sign-in only on a Claude pane that died of its login. */
 function isLoginCommand(p, text) {
   return String(text || '').trim().toLowerCase() === '/login' && !!p &&
@@ -5607,7 +5617,7 @@ function isLoginCommand(p, text) {
 async function startLogin(from, paneId) {
   try {
     const r = await api('/api/claude/login', paneId ? { from, pane: paneId } : { from });
-    toast(r.ok ? 'sign-in window opened on the hub machine — sign in there' : r.why, !r.ok);
+    toast(r.why, !r.ok);
     await refresh();
     return r;
   } catch (e) {
@@ -5621,15 +5631,114 @@ function signInButton(from, paneId) {
   const b = el('button', 'fbtn', running ? 'Signing in…' : 'Sign in');
   b.type = 'button';
   b.disabled = running;
-  b.title = 'opens the Claude login in a window on the hub machine; you sign in there';
+  b.title = 'opens the Claude sign-in in the browser on the hub machine';
   b.onclick = async e => { e.stopPropagation(); await startLogin(from, paneId); };
   return b;
+}
+
+/* The same for every other assistant (lane_login.py). */
+async function startLaneLogin(lane, from, paneId) {
+  if (lane === 'claude') return startLogin(from, paneId);
+  try {
+    const r = await api('/api/lane/login', paneId ? { lane, from, pane: paneId } : { lane, from });
+    toast(r.why, !r.ok);
+    await refresh();
+  } catch (e) { toast((e.body && e.body.why) || e.message, true); }
+}
+
+function laneSignInButton(lane, from, paneId) {
+  const l = (S.laneLogins || {})[lane] || {};
+  const running = l.state === 'running';
+  const b = el('button', 'fbtn', running ? 'Signing in…' : 'Sign in');
+  b.type = 'button';
+  b.disabled = running;
+  b.title = `opens the ${l.label || lane} sign-in in the browser on the hub machine`;
+  b.onclick = async e => { e.stopPropagation(); await startLaneLogin(lane, from, paneId); };
+  return b;
+}
+
+function cancelLoginButton(lane) {
+  const b = el('button', 'fbtn', 'Cancel');
+  b.type = 'button';
+  b.onclick = async e => {
+    e.stopPropagation();
+    try { await api('/api/lane/login/cancel', { lane }); await refresh(); }
+    catch (err) { toast(err.message, true); }
+  };
+  return b;
+}
+
+/* While a sign-in is open, look every 2 s so its end shows at once. The hub
+ * ends every sign-in at its own limit, so this ends too. */
+let loginTimer = null;
+function followLogins() {
+  clearTimeout(loginTimer);
+  if (!Object.values(S.laneLogins || {}).some(l => l.state === 'running')) return;
+  loginTimer = setTimeout(async () => {
+    try { await refresh(); } catch { followLogins(); }   // refresh() re-arms it
+  }, 2000);
+}
+
+/* One assistant's line in Settings, Sign-ins. "Saved" is only what the hub can
+ * see on disk; whether the vendor still accepts it shows on first use. */
+function loginStatus(lane, l) {
+  if (l.installed === false) return 'not installed here';
+  if (l.state === 'running') return l.why;
+  if (['check-status', 'gave-up'].includes(l.state)) return loginLine(l);
+  const ca = S.claudeAuth || {};
+  if (lane === 'claude' && ca.why) return ca.why;
+  if (lane === 'claude' && ca.ok && ca.hoursLeft)
+    return `signed in; good for ${Math.max(1, Math.round(ca.hoursLeft / 24))} more days`;
+  if (l.state === 'signed-in') return 'signed in just now';
+  if (l.saved === false) return 'not signed in';
+  if (l.saved) return 'a sign-in is saved on this machine';
+  return 'its sign-in cannot be checked from here';
+}
+
+function loginRow(lane, l) {
+  const row = el('div', 'schedrow' + (l.saved === false && l.state !== 'running' ? ' bad' : ''));
+  const t = el('div', 'txt');
+  t.append(el('div', 't', l.label || lane), el('div', 's', loginStatus(lane, l)));
+  if (l.state === 'running') {
+    const h = t.appendChild(el('div', 's dim', 'no tab? '));
+    const c = h.appendChild(el('button', 'linkbtn', 'copy the terminal command'));
+    c.type = 'button';
+    c.onclick = async () => {
+      try { await navigator.clipboard.writeText(l.command); toast('copied'); }
+      catch { toast(l.command); }
+    };
+  }
+  row.appendChild(t);
+  if (l.installed === false) return row;
+  const b = laneSignInButton(lane, 'settings');
+  if (l.saved && l.state !== 'running') b.textContent = 'Sign in again';
+  row.appendChild(b);
+  if (l.state === 'running') row.appendChild(cancelLoginButton(lane));
+  return row;
+}
+
+function renderLogins() {
+  const dlg = $('#logindlg');
+  if (!dlg || !dlg.open) return;
+  $('#login-list').replaceChildren(
+    ...Object.entries(S.laneLogins || {}).map(([k, l]) => loginRow(k, l)));
+}
+
+function wireLogins() {
+  const b = $('#loginsbtn'), dlg = $('#logindlg');
+  if (!b || !dlg) return;
+  b.onclick = async () => {
+    if (!dlg.open) dlg.showModal();
+    renderLogins();
+    try { await refresh(); } catch (e) { toast(e.message, true); }
+  };
 }
 
 /* One line about the last sign-in, or '' when there is nothing to say. */
 function loginLine(cl) {
   if (!cl || !cl.state || cl.state === 'idle') return '';
-  const what = { 'running': 'sign-in window open', 'signed-in': 'signed in',
+  if (cl.state === 'cancelled') return '';
+  const what = { 'running': 'sign-in open', 'signed-in': 'signed in',
                  'check-status': 'sign-in unclear', 'closed': 'sign-in window closed',
                  'gave-up': 'stopped watching the sign-in' }[cl.state] || cl.state;
   return cl.why ? `${what}: ${cl.why}` : what;
@@ -6008,6 +6117,7 @@ const PAL_SETTINGS = [
   { label: 'Features — switch them off and on', btn: '#featbtn', also: 'toggle modules' },
   { label: 'Scheduled jobs', btn: '#schedbtn', also: 'later schedule cron', feat: 'schedule' },
   { label: 'Other hubs', btn: '#hubsbtn', also: 'peers machines' },
+  { label: 'Sign-ins', btn: '#loginsbtn', also: 'login relogin account claude chatgpt codex grok gemini' },
   { label: 'Security keys', btn: '#seckeysbtn', also: 'yubikey passkey' },
   { label: 'Alerts on this device', btn: '#pushbtn', also: 'notifications push' },
   { label: 'Send a test alert', btn: '#pushtestbtn', also: 'notifications push' },
@@ -6238,10 +6348,12 @@ function wireDialog() {
     const si = $('#signinrow');
     if (si) {
       si.replaceChildren();
-      const lapsed = S.agents.find(a => a.signIn);
-      if (lapsed) {
-        si.appendChild(el('span', null, `${lapsed.label}: ${lapsed.why} `));
-        si.appendChild(signInButton('picker'));
+      for (const a of S.agents.filter(x => x.signIn)) {
+        const line = si.appendChild(el('span', 'signinline'));
+        line.appendChild(el('span', null,
+          a.key === 'claude' ? `${a.label}: ${a.why} ` : `${a.label}: not signed in `));
+        line.appendChild(a.key === 'claude' ? signInButton('picker')
+                                            : laneSignInButton(a.key, 'picker'));
       }
     }
     // The folder field and its suggestions follow the machine.
@@ -7595,6 +7707,7 @@ async function start() {
   wireSched();
   wireFeatures();
   wireSettings();
+  wireLogins();
   wireModuleDialog();
   wireRail();
   wireLeftRail();
