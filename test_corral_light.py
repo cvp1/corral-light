@@ -279,6 +279,8 @@ class StructuralIndependence(unittest.TestCase):
                          "/api/claude/login",
                          # The same for every assistant, and its Cancel (lane_login.py).
                          "/api/lane/login", "/api/lane/login/cancel",
+                         # Puts back a missing adapter from the lockfile (repair.py).
+                         "/api/lane/repair",
                          # The installed modules' list (module seam, 2026-10-07).
                          "/api/modules",
                          # Hub links: this hub's links, peers, inbox (docs/HUB-LINKS.md).
@@ -4511,6 +4513,7 @@ from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
 from test_friction import (TheTable as StopTable, TheCount as FrictionCount,  # noqa: F401,E402
                            TheBrowserHalf as FrictionPage)
 from test_dead_ends import NoDeadEnds                      # noqa: F401,E402
+from test_stop_actions import TheStop, TheRepair, TheStopCard  # noqa: F401,E402
 from test_lane_login import (BackgroundLogin, TheChild,  # noqa: F401,E402
                              LaneRoutes, OwnLoginResume)
 from test_drive import DriveTest                           # noqa: F401,E402

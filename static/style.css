@@ -1279,6 +1279,7 @@ dialog#scheddlg{max-width:none;width:min(760px,96vw)}
   border:1px solid var(--rust);border-radius:999px;padding:1px 7px;color:var(--rust);flex:none}
 .schedrow .btn,.schedrow .fbtn{flex:none}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.stopsay{color:var(--ink);margin-bottom:4px}
 .signinline{display:block;margin:2px 0}
 .dlg label.schedsw{flex-direction:row;align-items:center;gap:6px;cursor:pointer;flex:none;min-width:64px}
 .dlg .schedsw input{position:absolute;opacity:0;width:0;height:0;padding:0;border:0}
