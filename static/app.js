@@ -177,6 +177,7 @@ let toastT;
 function toast(msg, bad) {
   const t = $('#toast'); t.textContent = msg;
   t.className = 'toast show' + (bad ? ' bad' : '');
+  if (bad) S.lastBad = { text: String(msg), at: Date.now() };   // for "This was annoying"
   clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast', 5000);
 }
 
@@ -4855,6 +4856,82 @@ function wireSettings() {
     if (e.target.closest('.setrow') && dlg.open) dlg.close();
   }, true);
 }
+
+/* ── what gets in the way (friction.py) ─────────────────────────────────────
+ * One tap on ☹ saves at once, with where you were; words are optional and come
+ * after, so a passing annoyance costs one tap. */
+const FRIC = { note: null };
+function annoyWhere(p) {
+  const bad = S.lastBad && Date.now() - S.lastBad.at < 120000 ? S.lastBad.text : '';
+  const dlg = document.querySelector('dialog[open]');
+  return { agent: p ? p.agent : '', state: p ? p.state : '',
+           screen: dlg ? dlg.id : isNarrow() ? 'phone' : 'wall', said: bad };
+}
+async function annoyed() {
+  try {
+    const p = keyPane();
+    FRIC.note = (await api('/api/friction/note', { where: annoyWhere(p) })).id;
+    await openFriction();
+  } catch (e) { toast(e.message, true); }
+}
+async function saveAnnoyWords() {
+  const t = $('#fric-text'), text = t.value.trim();
+  if (!FRIC.note || !text) return;
+  try {
+    await api('/api/friction/note', { id: FRIC.note, text });
+    FRIC.note = null; t.value = '';
+    await renderFriction();
+  } catch (e) { $('#fric-error').textContent = e.message; }
+}
+function fricRow(title, sub, bad) {
+  const row = el('div', 'schedrow' + (bad ? ' bad' : '')), t = el('div', 'txt');
+  t.append(el('div', 't', title), el('div', 's', sub));
+  row.appendChild(t);
+  return row;
+}
+function fricRows(r) {
+  const rows = r.items.map(i => fricRow(`${i.label} · ${i.count}`,
+    `${i.lost} never picked up again · ${i.before} in the ${r.days} days before · ` +
+    Object.keys(i.agents).join(', '), i.cause === r.top));
+  for (const n of r.notes) {
+    const w = n.where || {};
+    const row = fricRow(n.text || 'Annoying, no words',
+      ['you said', new Date(n.at).toLocaleDateString(), w.agent, w.said].filter(Boolean).join(' · '));
+    const b = el('button', 'fbtn', 'Done');
+    b.type = 'button'; b.title = 'take it off the list';
+    b.onclick = async () => {
+      try { await api('/api/friction/note', { id: n.id, done: true }); await renderFriction(); }
+      catch (e) { $('#fric-error').textContent = e.message; }
+    };
+    row.appendChild(b); rows.push(row);
+  }
+  for (const f of r.fixes) rows.push(fricRow(`Fix: ${f.what}`, `${f.shipped} · ${f.verdict}`));
+  return rows;
+}
+async function renderFriction() {
+  const r = await api('/api/friction');
+  $('#fric-new').classList.toggle('hide', !FRIC.note);
+  const top = r.items.find(i => i.cause === r.top);
+  $('#fric-top').textContent = top ? `Fix first: ${top.label.toLowerCase()}.`
+    : `Nothing has stopped you often enough in ${r.days} days to single out.`;
+  $('#fric-list').replaceChildren(...fricRows(r));
+}
+async function openFriction() {
+  const dlg = $('#fricdlg');
+  $('#fric-error').textContent = '';
+  if (!dlg.open) dlg.showModal();
+  try { await renderFriction(); } catch (e) { $('#fric-error').textContent = e.message; }
+  if (FRIC.note) $('#fric-text').focus();
+}
+function wireFriction() {
+  const b = $('#annoybtn'), s = $('#fricbtn'), t = $('#fric-text'), dlg = $('#fricdlg');
+  if (!b || !s || !t || !dlg) return;
+  b.onclick = annoyed;
+  s.onclick = () => { FRIC.note = null; openFriction(); };
+  t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveAnnoyWords(); } };
+  // Words typed and not entered are kept, not lost, when the dialog closes.
+  dlg.addEventListener('close', async () => { await saveAnnoyWords(); FRIC.note = null; });
+}
 function wireSched() {
   const b = $('#schedbtn');
   if (b) b.onclick = openSched;
@@ -6117,6 +6194,8 @@ const PAL_SETTINGS = [
   { label: 'Features — switch them off and on', btn: '#featbtn', also: 'toggle modules' },
   { label: 'Scheduled jobs', btn: '#schedbtn', also: 'later schedule cron', feat: 'schedule' },
   { label: 'Other hubs', btn: '#hubsbtn', also: 'peers machines' },
+  { label: 'This was annoying', btn: '#annoybtn', also: 'friction complain feedback', feat: 'friction' },
+  { label: 'What gets in the way', btn: '#fricbtn', also: 'friction report annoying', feat: 'friction' },
   { label: 'Sign-ins', btn: '#loginsbtn', also: 'login relogin account claude chatgpt codex grok gemini' },
   { label: 'Security keys', btn: '#seckeysbtn', also: 'yubikey passkey' },
   { label: 'Alerts on this device', btn: '#pushbtn', also: 'notifications push' },
@@ -7708,6 +7787,7 @@ async function start() {
   wireFeatures();
   wireSettings();
   wireLogins();
+  wireFriction();
   wireModuleDialog();
   wireRail();
   wireLeftRail();

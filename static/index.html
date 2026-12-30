@@ -70,6 +70,9 @@
       <button class="setbtn" id="setbtn" type="button"
               title="Settings: features, scheduled jobs, hubs, keys, alerts, shortcuts"
               aria-label="Settings"><span class="si">⚙</span><span class="long">Settings</span></button>
+      <button class="setbtn" id="annoybtn" type="button" data-feat="friction"
+              title="Something was annoying: one tap saves where you are"
+              aria-label="This was annoying"><span class="si">☹</span></button>
       <div class="themes" id="themes"></div></div>
   </aside>
 
@@ -208,6 +211,8 @@
         <span class="sg">◷</span><span class="st">Scheduled jobs</span><span class="sd">turn them on or off, or delete them</span></button>
       <button class="setrow" id="hubsbtn" type="button">
         <span class="sg">⇆</span><span class="st">Other hubs</span><span class="sd">what the paired hubs are working on; offer them work</span></button>
+      <button class="setrow" id="fricbtn" type="button" data-feat="friction">
+        <span class="sg">☹</span><span class="st">What gets in the way</span><span class="sd">what keeps stopping you, and what you said was annoying</span></button>
       <button class="setrow" id="loginsbtn" type="button">
         <span class="sg">⎆</span><span class="st">Sign-ins</span><span class="sd">Claude, ChatGPT, Grok, Gemini: sign in, or sign in again</span></button>
       <button class="setrow" id="seckeysbtn" type="button">
@@ -219,6 +224,25 @@
       <button class="setrow" id="keysbtn" type="button">
         <span class="sg">?</span><span class="st">Keyboard shortcuts</span><span class="sd">also the ? key</span></button>
     </div>
+    <menu>
+      <button value="cancel" class="btn">Close</button>
+    </menu>
+  </form>
+</dialog>
+
+<!-- What gets in the way (friction.py). A tap on ☹ saves first, then opens this. -->
+<dialog id="fricdlg">
+  <form method="dialog" class="dlg sched">
+    <h2>What gets in the way</h2>
+    <div id="fric-new" class="hide">
+      <label>Saved. What was annoying?
+        <input id="fric-text" maxlength="280" placeholder="optional; Enter to save"></label>
+    </div>
+    <p class="hint" id="fric-top"></p>
+    <div id="fric-list" class="schedlist"></div>
+    <p class="hint">Counted from what stopped, on this machine. No prompts, answers or
+      paths are kept in it.</p>
+    <p class="hint err" id="fric-error"></p>
     <menu>
       <button value="cancel" class="btn">Close</button>
     </menu>

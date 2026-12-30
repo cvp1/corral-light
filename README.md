@@ -380,6 +380,14 @@ device, or with no display, run the command on the hub's machine instead:
 
 `corral-light doctor` tells you which ones are done.
 
+## When something gets in the way
+
+Tap **☹** beside Settings when something annoys you. It saves where you were;
+add words if you like. **Settings → What gets in the way** (or `corral-light
+friction`) counts what stopped your conversations in the last 30 days and
+names one thing to fix. It keeps counts and causes, never a prompt or an
+answer, and nothing leaves your machine.
+
 ## Honest limits
 
 - **Three install paths.** The one-line installer is for Linux; Windows runs

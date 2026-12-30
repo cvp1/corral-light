@@ -899,6 +899,9 @@ class Handler(BaseHTTPRequestHandler):
                                         f"(Features dialog, features-off.json)",
                                "feature": off_feature}, 404)
 
+        if p == "/api/friction":
+            import friction
+            return self._json(friction.cached(sessions.STATE))
         if p == "/api/hubs" or p.startswith("/api/hubs/"):
             return self._hubs_route("GET", p, q, None)
         if p == "/api/push/key":
@@ -1277,6 +1280,15 @@ class Handler(BaseHTTPRequestHandler):
                 r = rigs.route(MGR, "POST", p, b, by=user)
                 if r is not None:
                     return self._json(r[1], r[0])
+            if p == "/api/friction/note":
+                import friction
+                if b.get("done") is True:
+                    friction.close_note(sessions.STATE, b.get("id"))
+                    return self._json({"ok": True})
+                return self._json({"ok": True, "id": friction.add_note(
+                    sessions.STATE, b.get("text"),
+                    b.get("where") if isinstance(b.get("where"), dict) else None,
+                    b.get("id"))})
             if p == "/api/dictate":
                 # Only for a browser at this machine: a click elsewhere must never
                 # switch on this machine's microphone (dictate.py).

@@ -237,6 +237,7 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .feat-off-modules [data-feat="modules"],.feat-off-worktrees [data-feat="worktrees"],
 .feat-off-rigs [data-feat="rigs"],.feat-off-schedule [data-feat="schedule"],
 .feat-off-transcripts [data-feat="transcripts"],.feat-off-port [data-feat="port"],
+.feat-off-friction [data-feat="friction"],
 .feat-off-tests [data-feat="tests"]{display:none!important}
 /* The footer's one door to the panels (Settings): status, Settings, appearance. */
 .setbtn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:4px 8px;

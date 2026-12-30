@@ -24,6 +24,9 @@ restart does not end it. Python 3.9+, no third-party packages, no build step.
 - **A switched-off feature (`features.py`) is refused by route and hidden in
   the page** (`data-feat` in HTML, `featOn()` in JS). A new surface that
   belongs to a feature must do both.
+- **No dead ends** (`dead_ends.py`): a message that tells someone to run a
+  command has a button that does it, or a stated reason it cannot. A new kind
+  of stop is a row in `stops.py`, with its next step.
 - **Approvals bind to bytes**: a permission card's digest, a review's frozen
   tree. Never let an action approve something the operator was not shown.
 

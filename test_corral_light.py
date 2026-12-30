@@ -286,7 +286,9 @@ class StructuralIndependence(unittest.TestCase):
                          # The composer's 🎙 (dictate.py, 2026-11-24): toggles the
                          # dictation tool of the hub's own machine, for a browser at
                          # that machine only. Never a microphone anywhere else.
-                         "/api/dictate"}
+                         "/api/dictate",
+                         # What gets in the way (friction.py): the report, and one note.
+                         "/api/friction", "/api/friction/note"}
         for r in routes:
             if r in allowed_exact or r.startswith(allowed_prefixes):
                 continue
@@ -4506,6 +4508,9 @@ from test_consult import (WaitTurn, Attribution, HubEventOrder,  # noqa: F401,E4
 from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
                                Route as LoginRoute, Tick, FindsTheCli,
                                TheBrowserHalf)
+from test_friction import (TheTable as StopTable, TheCount as FrictionCount,  # noqa: F401,E402
+                           TheBrowserHalf as FrictionPage)
+from test_dead_ends import NoDeadEnds                      # noqa: F401,E402
 from test_lane_login import (BackgroundLogin, TheChild,  # noqa: F401,E402
                              LaneRoutes, OwnLoginResume)
 from test_drive import DriveTest                           # noqa: F401,E402
