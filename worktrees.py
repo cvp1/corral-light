@@ -2043,6 +2043,31 @@ def _processes_using(entry):
     return sorted(seen.items())
 
 
+def _lock_holders(entry):
+    """Who holds this worktree's index.lock, asked about that file by name.
+
+    The folder scan can miss a live git, and then the agent was stopped for a
+    discard that was refused anyway. A lock that is there is a reason to look
+    again; an abandoned one has no holder. []: no lock, or nobody. Raises
+    ScanFailed when it cannot answer."""
+    lock = _index_path(entry["path"]) + ".lock"
+    for again in (True, False):
+        if not os.path.exists(lock):
+            return []
+        try:
+            held = processes_in(lock)
+        except ScanFailed:
+            if not os.path.exists(lock):
+                return []                 # released while we looked
+            raise
+        if held:
+            return held
+        if again:
+            time.sleep(LOCK_LOOK_S)
+    return []
+
+
+LOCK_LOOK_S = 0.2              # between two looks at a lock nobody seems to hold
 PREFLIGHT_SETTLE_S = 0.5       # two looks this far apart tell "outdated" from "still writing"
 
 
@@ -2063,6 +2088,7 @@ def discard_preflight(entry, registry=None, agent_pgids=(), tree=None, tmp_dir=N
     _refuse_symlink(tdir, "trash folder")
     try:
         busy = _processes_using(entry)
+        busy = sorted({**dict(_lock_holders(entry)), **dict(busy)}.items())
     except ScanFailed as e:
         raise Refused("busy", f"could not check for processes inside the worktree ({e}); "
                               "nothing was moved") from None
