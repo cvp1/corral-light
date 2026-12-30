@@ -4916,6 +4916,29 @@ function fricRows(r) {
   for (const f of r.fixes) rows.push(fricRow(`Fix: ${f.what}`, `${f.shipped} · ${f.verdict}`));
   return rows;
 }
+/* The switch for drafted fixes (drafts.py), and the draft now open. */
+function draftRow(d) {
+  const row = el('div', 'schedrow' + (d.on ? '' : ' paused'));
+  const sw = el('label', 'schedsw'), box = el('input');
+  box.type = 'checkbox'; box.checked = !!d.on;
+  box.setAttribute('aria-label', 'Draft fixes for me');
+  box.onchange = async () => {
+    try { await api('/api/friction/drafts', { on: box.checked }); await renderFriction(); }
+    catch (e) { box.checked = !box.checked; $('#fric-error').textContent = e.message; }
+  };
+  sw.append(box, el('span', 'knob'), el('span', 'swtxt', d.on ? 'on' : 'off'));
+  const t = el('div', 'txt');
+  t.append(el('div', 't', 'Draft fixes for me'), el('div', 'hint',
+    d.current ? `drafting: ${d.current.what}` : d.why || d.limits));
+  row.append(sw, t);
+  if (d.current) {
+    const b = el('button', 'fbtn', 'Open');
+    b.type = 'button';
+    b.onclick = () => { $('#fricdlg').close(); focusPane(d.current.pane); };
+    row.appendChild(b);
+  }
+  return row;
+}
 async function renderFriction() {
   const r = await api('/api/friction');
   $('#fric-new').classList.toggle('hide', !FRIC.note);
@@ -4923,6 +4946,7 @@ async function renderFriction() {
   $('#fric-top').textContent = top ? `Fix first: ${top.label.toLowerCase()}.`
     : `Nothing has stopped you often enough in ${r.days} days to single out.`;
   $('#fric-list').replaceChildren(...fricRows(r));
+  $('#fric-draft').replaceChildren(...(r.drafts ? [draftRow(r.drafts)] : []));
 }
 async function openFriction() {
   const dlg = $('#fricdlg');

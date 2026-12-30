@@ -8,6 +8,7 @@ posture is set by Corral, never inherited from the host's ambient config.
 """
 import contextlib
 import hashlib
+import functools
 import json
 import os
 import queue
@@ -4386,8 +4387,26 @@ class Manager(_core.ManagerBase):
             return _wt.fit_review(snap)       # the encoded response fits its cap
         return self._worktree_action(pane_id, go, drain_after=True)
 
+    @functools.cached_property
+    def drafts(self):
+        """Drafted fixes, off by default (drafts.py)."""
+        import drafts
+        return drafts.Drafts(self, STATE / "drafts.json")
+
+    def _draft_guard(self, p, e, treeish):
+        """A drafted fix (drafts.py) never lands a change to sign-in, the
+        permission gate or its own limits, even on the operator's click."""
+        import drafts
+        if self.drafts.is_draft(p.id):
+            bad = drafts.protected(_wt.changed_paths(e, treeish))
+            if bad:
+                raise _wt.Refused("protected", "a drafted fix may not change "
+                                  f"{', '.join(bad[:4])}; ask the agent to undo that, "
+                                  f"or make the change in a conversation of your own")
+
     def worktree_commit(self, pane_id, tree, head, index_id, message, shown=None):
         def go(p, e):
+            self._draft_guard(p, e, tree)
             # Commit is the review only if the branch is still what the
             # dialog showed: its digest just before committing, and the files
             # too big for the tree (which commit_tree cannot see) unchanged
@@ -4477,6 +4496,7 @@ class Manager(_core.ManagerBase):
 
     def worktree_publish(self, pane_id, oid, tree, remote, push_url, pr=None):
         def go(p, e):
+            self._draft_guard(p, e, oid)
             r = _wt.push(e, remote, push_url, oid, tree, registry=self.worktree_registry())
             if pr:
                 r.update(_wt.open_pr(self.worktree_entry(p), pr.get("title") or "",

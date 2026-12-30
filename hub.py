@@ -297,6 +297,8 @@ def _observe_once():
             module_feed.tick(MGR)
     except Exception:                              # noqa: BLE001
         _TICK["errors"] += 1
+    if features.is_on("friction"):
+        MGR.drafts.tick()                          # never raises
     # A card nobody answered gets one more alert (remind_due).
     try:
         _remind_once()
@@ -903,7 +905,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if p == "/api/friction":
             import friction
-            return self._json(friction.cached(sessions.STATE))
+            return self._json({**friction.cached(sessions.STATE), "drafts": MGR.drafts.view()})
         if p == "/api/hubs" or p.startswith("/api/hubs/"):
             return self._hubs_route("GET", p, q, None)
         if p == "/api/push/key":
@@ -1283,6 +1285,10 @@ class Handler(BaseHTTPRequestHandler):
                 r = rigs.route(MGR, "POST", p, b, by=user)
                 if r is not None:
                     return self._json(r[1], r[0])
+            if p == "/api/friction/drafts":
+                if not isinstance(b.get("on"), bool):
+                    raise ValueError("on must be true or false")
+                return self._json({"ok": True, "drafts": MGR.drafts.set_on(b["on"])})
             if p == "/api/friction/note":
                 import friction
                 if b.get("done") is True:

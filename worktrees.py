@@ -1052,6 +1052,17 @@ def summary(entry):
             "truncated": num.truncated or other.truncated}
 
 
+def changed_paths(entry, treeish):
+    """Every path that differs between the base and `treeish` (a full object
+    id). Refuses rather than answer with a cut-off list."""
+    r = git(["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff",
+             entry["base_sha"], treeish, "--"],
+            cwd=entry["path"], timeout=SUMMARY_TIMEOUT_S, optional_locks_off=True)
+    if r.truncated:
+        raise Refused("changed", "too many changed files to check")
+    return [p.decode("utf-8", "surrogateescape") for p in r.out.split(b"\0") if p]
+
+
 # ── snapshot and diff (F4, N4) ────────────────────────────────────────────────
 
 SNAPSHOT_TIMEOUT_S = 60
