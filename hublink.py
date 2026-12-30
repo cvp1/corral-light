@@ -94,6 +94,7 @@ WATCH_TURNS = 6
 WATCH_MAX_CHARS = 40_000
 DIFF_MAX_CHARS = 200_000
 CALL_TIMEOUT = 6
+REFUSAL_WAIT = 2                # seconds to listen for a refusal after a dropped call
 LISTEN_RETRY_S = 15           # a listener whose address is not up yet tries again
 MAX_CONNS = 32                # concurrent peer connections; refuse past it
 MAX_CONNS_IP = 4              # ...from one address
@@ -1019,6 +1020,9 @@ class Service:
                 raise Refused(f"the hub at {peer['addr']} refused this hub's certificate "
                               f"— it is no longer paired with this one ({e.reason or e})", 502)
             except (OSError, http.client.HTTPException) as e:
+                if signed and self._cert_refused(peer):
+                    raise Refused(f"the hub at {peer['addr']} refused this hub's certificate "
+                                  f"— it is no longer paired with this one", 502)
                 raise Unreachable(f"the connection to {peer['addr']} dropped ({e})")
             if len(data) > max_bytes:
                 raise Refused("the other hub's answer was larger than this hub reads", 502)
@@ -1029,6 +1033,31 @@ class Service:
             return r.status, (obj if isinstance(obj, dict) else {"result": obj})
         finally:
             conn.close()
+
+    def _cert_refused(self, peer):
+        """After a drop: was it a refusal? In TLS 1.3 the other hub judges this
+        hub's certificate after the handshake looks done here, so a request
+        already on its way meets a closed socket and its "no" is lost. Connect
+        again and only listen: a refusing hub's alert arrives intact, a
+        willing one says nothing. Sends no request, so nothing is repeated."""
+        conn = http.client.HTTPSConnection(peer["addr"], int(peer["port"]),
+                                           context=self._client_ctx(present=True),
+                                           timeout=REFUSAL_WAIT)
+        try:
+            conn.connect()
+            der = conn.sock.getpeercert(binary_form=True)
+            if not der or not hmac.compare_digest(fingerprint_der(der), peer["fp"] or ""):
+                return False
+            conn.sock.recv(1)
+        except (ssl.SSLEOFError, ssl.SSLZeroReturnError):
+            return False                      # it went away; it did not say no
+        except ssl.SSLError as e:
+            return "ALERT" in (e.reason or "")
+        except OSError:
+            return False                      # silence, or gone
+        finally:
+            conn.close()
+        return False
 
     def call(self, ref, method, path, body=None, **kw):
         pid, p = self.find_peer(ref)
