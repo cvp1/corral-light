@@ -18,7 +18,7 @@ const el = (tag, cls, text) => ({ tag, className: cls || '', textContent: text ?
 const posts = [];
 const { permRisks, permSummary, permCard } = new Function('el', 'homeTilde', 'api', 'toast', 'answeredBy',
   `${opts}\n${src.slice(from, to)}\nreturn { permRisks, permSummary, permCard };`)(
-  el, x => String(x).replace(/\/Users\/[^/]+/, '~'), async (u, b) => posts.push(b), () => {}, () => 'answered by');
+  el, x => String(x), async (u, b) => posts.push(b), () => {}, () => 'answered by');
 const cmd = (command, extra = {}) => ({ kind: 'execute', title: command, requestId: 'r', card: 'c1', digest: 'a'.repeat(64),
   rawInput: { command, ...extra }, options: [{ optionId: 'y', name: 'Allow', kind: 'allow_once' }, { optionId: 'n', name: 'Reject', kind: 'reject_once' }] });
 const says = d => permRisks(d).map(r => r.text);
@@ -46,10 +46,10 @@ check(!permSummary(lie).preview.includes('rm -rf'), 'control: that delete really
 
 check(permSummary(cmd('npm test\ncp a b')).preview === 'npm test ⏎ cp a b', 'separate lines never read as one command');
 
-const edit = { kind: 'edit', rawInput: { file_path: '/Users/x/a.md' }, content: [{ type: 'diff', path: '/Users/x/a.md', oldText: 'a', newText: 'run rm -rf x\nb' }] };
+const edit = { kind: 'edit', rawInput: { file_path: '/w/a.md' }, content: [{ type: 'diff', path: '/w/a.md', oldText: 'a', newText: 'run rm -rf x\nb' }] };
 check(permRisks(edit).length === 0, 'prose in a file edit runs nothing');
 check(permSummary(edit).say === 'Edit a.md', 'an edit names its file');
-check(says({ kind: 'edit', rawInput: { file_path: '/Users/x/.claude/settings.json' } }).includes('Changes tool or startup settings'), 'settings edit flagged');
+check(says({ kind: 'edit', rawInput: { file_path: '/w/.claude/settings.json' } }).includes('Changes tool or startup settings'), 'settings edit flagged');
 
 const card = permCard({ id: 'p' }, lie, null, true);
 const link = all(card).find(n => n.className.includes('plink')), full = all(card).find(n => n.className === 'pfull');
