@@ -282,8 +282,10 @@ default assistant in one click; right-click it to change the default.
 
 Ask a coding assistant to do something real, such as *"add a test for the
 login helper and run it."* When it wants to write the file or run the
-command, the pane turns **needs you** and shows the exact request: the
-command or the file contents, its size in bytes, and a SHA-256 digest.
+command, the pane turns **needs you** and shows a short card: what it will
+do, any risks spotted in the command itself, and a one-line preview. **View
+entire command** opens the exact request, with its SHA-256 digest. The risk
+check is a pattern match, so finding nothing is not a promise.
 Choose one of the options the assistant offers. Nothing happens until you
 do, and a request too large to show in full cannot be approved at all.
 

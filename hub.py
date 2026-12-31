@@ -381,7 +381,7 @@ def _notify_check(pane_id):
         if d.get("requestId") not in getattr(p, "pending", {}):
             return None                     # answered meanwhile
         title = f"{p.title} needs you"
-        body = f"permission: {d.get('title') or d.get('kind') or 'a tool call'}"
+        body = permission_line(d)
     elif ev["kind"] == "question":
         q = getattr(p, "question", None) or {}
         if not q.get("text") or (d.get("at") and q.get("at") != d.get("at")):
@@ -411,6 +411,16 @@ REMIND_AFTER_S = 15 * 60
 _REMIND = {"first": {}, "done": set()}
 
 
+def permission_line(tc):
+    """One short line for an alert: a command's own description, else its title.
+
+    Claude's title is the whole command, which fills a phone's lock screen."""
+    raw = tc.get("rawInput") if isinstance(tc.get("rawInput"), dict) else {}
+    says = raw.get("description") if raw.get("command") else None
+    what = " ".join(str(says or tc.get("title") or tc.get("kind") or "a tool call").split())
+    return "permission: " + (what if len(what) <= 160 else what[:159] + "…")
+
+
 def waiting_cards(pane):
     """(key, what) for each card on a pane that blocks on the operator."""
     out = []
@@ -418,7 +428,7 @@ def waiting_cards(pane):
         g = (req or {}).get("_gate") or {}
         tc = (req or {}).get("toolCall") or {}
         out.append((f"{pane.id}:perm:{g.get('card') or rid}",
-                    f"permission: {tc.get('title') or tc.get('kind') or 'a tool call'}"))
+                    permission_line(tc)))
     q = getattr(pane, "question", None) or {}
     if q.get("text"):
         out.append((f"{pane.id}:q:{q.get('at')}", str(q["text"])[:200]))

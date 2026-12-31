@@ -56,6 +56,16 @@ class OneReminderPerCard(unittest.TestCase):
         due = hub.remind_due([p], self.after * 2 + 1, self.st, False)
         self.assertEqual([(k, w) for _p, k, w, _m in due], [("a:perm:c2", "permission: a tool call")])
 
+    def test_an_alert_leads_with_the_description_not_the_command(self):
+        cmd = "cd /x && " + "echo y; " * 200
+        line = hub.permission_line({"title": cmd, "rawInput": {"command": cmd, "description": "Say y"}})
+        self.assertEqual(line, "permission: Say y")
+        # No description, or a field that only happens to be called that: the title, cut.
+        self.assertLessEqual(len(hub.permission_line({"title": cmd, "rawInput": {"command": cmd}})), 175)
+        self.assertEqual(hub.permission_line({"title": "Add event", "rawInput": {"description": "lunch"}}),
+                         "permission: Add event")
+        self.assertEqual(hub.permission_line({"title": "t", "rawInput": None}), "permission: t")
+
     def test_the_observer_tick_runs_it(self):
         import inspect
         self.assertIn("_remind_once()", inspect.getsource(hub._observe_once))
