@@ -1033,15 +1033,109 @@ function answeredBy(d) {
   return `${opt} was chosen, but who answered was not recorded`;
 }
 
-// The permission card: shows exactly what is being approved. `live` is passed in
+/* What a permission request can do, read from the request itself. The agent
+ * writes the description, so it never decides what is flagged. A pattern check
+ * misses things: the card says so when it finds nothing. [level, words, pattern] */
+const PERM_RISKS = [
+  ['high', 'Runs downloaded code', /\b(?:curl|wget)\b[^\n;]{0,400}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/],
+  ['high', 'Runs as administrator', /(?:^|[\s;&|(`"'])(?:sudo|doas)\s/],
+  ['high', 'Deletes files', /(?:^|[\s;&|(`"'\/])(?:rm|rmdir|unlink|shred)\s|\s-delete\b|\bgit\s+clean\b|\bshutil\.rmtree\b|\bos\.(?:remove|unlink)\b|\.unlink\(/],
+  ['high', 'Writes directly to a disk', /(?:^|[\s;&|(`"'])(?:dd\s+(?:if|of)=|mkfs|diskutil\s+(?:erase|partition))/],
+  ['high', 'Deletes database data', /\b(?:drop\s+(?:table|database)|delete\s+from|truncate\s+table)\b/i],
+  ['high', 'Can discard git work or history', /\bgit\b[^\n;|&]{0,200}\s(?:reset\s+--hard|push\s[^\n;|&]{0,200}(?:--force|-f\b)|branch\s+-D|checkout\s+--\s|restore\s|stash\s+(?:drop|clear))/],
+  ['high', 'Publishes outside this machine', /\bgh\s+(?:pr|issue|release|repo|gist)\s+(?:create|merge|comment|edit|close|delete|review)\b|\b(?:npm|cargo|twine)\s+(?:publish|upload)\b/],
+  ['high', 'Sends data to a web address', /\b(?:curl|wget)\b[^\n;|]{0,400}\s(?:-d|-F|-T|--data[\w-]*|--form[\w-]*|--json|--upload-file|--post-\w+|(?:-X|--request)[\s=]*(?:POST|PUT|PATCH|DELETE))\b/],
+  ['high', 'Acts on another machine', /(?:^|[\s;&|(`"'])(?:ssh|scp|sftp)\s|\brsync\b[^\n;|]{0,400}\s[\w.@-]+:/],
+  ['high', 'Stops or restarts programs', /(?:^|[\s;&|(`"'])(?:kill|pkill|killall|reboot|shutdown)\s|\blaunchctl\s+(?:kickstart|bootout|unload|stop|kill)\b|\bsystemctl\b[^\n;|]{0,80}\s(?:stop|restart|disable|kill)\b|\bdocker\b[^\n;|]{0,80}\s(?:stop|restart|kill|rm|down)\b/],
+  ['high', 'May touch credentials', /(?:^|[\s\/"'=~])\.(?:ssh|key|aws|gnupg|netrc|env)(?=[\s\/"'.;]|$)|\bsecurity\s+find-|secret:\/\//],
+  ['high', 'Changes tool or startup settings', /\.claude\/(?:settings|hooks)|LaunchAgents|LaunchDaemons|\.(?:zshrc|bashrc|zprofile|profile)\b|\bcrontab\s/],
+  ['note', 'Pushes commits to the remote', /\bgit\b[^\n;|&]{0,200}\spush\b/],
+  ['note', 'Changes file access', /(?:^|[\s;&|(`"'])(?:chmod|chown)\s/],
+  ['note', 'Installs software', /\b(?:brew|npm|pnpm|yarn|pip3?|uv|cargo|gem|apt|apt-get)\s+(?:pip\s+)?(?:install|add|upgrade)\b/],
+  ['note', 'Moves or overwrites files', /(?:^|[\s;&|(`"'])(?:mv|tee|truncate)\s|\bsed\s+-i|(?:^|\s)1?>{1,2}[ \t]*(?!\/dev\/null|&)[\w~.\/"'$]/m],
+  ['note', 'Runs an inline script this check may misread', /\b(?:python3?|node|perl|ruby|osascript|(?:ba|z)?sh)\b[^\n;|&]{0,200}<<-?\s*['"]?\w|\b(?:python3?|node|perl|ruby|osascript)\s+(?:-\w+\s+)*-(?:c|e)\b|\b(?:ba|z)?sh\s+-l?c\b|(?:^|[\s;&|(])eval\s|\bbase64\s+(?:-d|-D|--decode)\b/],
+];
+
+// The shell command in a request, whatever the lane calls it; '' when none.
+function permCommand(d) {
+  const r = d.rawInput || {};
+  const c = r.command ?? r.CommandLine ?? '';
+  return Array.isArray(c) ? c.join(' ') : String(c);
+}
+
+function permRisks(d) {
+  if (d.oversize) return [{ level: 'high', text: 'Too large to check or display', hit: '' }];
+  const r = d.rawInput || {}, cmd = permCommand(d), out = [];
+  const paths = [r.file_path, r.TargetFile, ...(d.locations || []).map(l => l && l.path),
+                 ...(d.content || []).map(c => c && c.path)].filter(Boolean).join('\n');
+  for (const [level, text, re] of PERM_RISKS) {
+    // A file edit is judged by its paths: prose about `rm` in a file runs nothing.
+    const m = re.exec(cmd || paths);
+    if (!m) continue;
+    // The line that raised it, so the flag can be judged without opening the rest.
+    const src = cmd || paths, from = src.lastIndexOf('\n', m.index + 1) + 1;
+    const at = Math.max(from, m.index - 20), end = src.indexOf('\n', m.index + 1);
+    const hit = src.slice(at, end < 0 ? undefined : end).trim();
+    out.push({ level, text, hit: hit.length > 90 ? hit.slice(0, 89) + '…' : hit });
+  }
+  if (r.dangerouslyDisableSandbox) out.push({ level: 'high', text: 'Runs outside the sandbox', hit: '' });
+  if (d.kind === 'delete' && !cmd) out.push({ level: 'high', text: 'Deletes files', hit: '' });
+  if (r.run_in_background || r.is_background) out.push({ level: 'note', text: 'Keeps running in the background', hit: '' });
+  return out.sort((x, y) => (x.level === 'note') - (y.level === 'note'));
+}
+
+/* The card's short form: what it does, a one-line preview, and what the link opens. */
+function permSummary(d) {
+  const clip = (t, n) => t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
+  const one = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const r = d.rawInput || {}, cmd = permCommand(d).trim();
+  if (cmd) {
+    const lines = cmd.split('\n').length, flat = cmd.split('\n').map(one).filter(Boolean).join(' ⏎ ');
+    // Only a command's `description` describes the action; in other tools it is data.
+    const says = one(r.description);
+    return { say: clip(says || 'Run a command: the agent gave no description', 240),
+             agentSaid: !!says, preview: clip(flat, 120),
+             ...(lines === 1 && flat.length <= 120
+               ? { link: 'View full request', size: '' }      // the preview is the whole command
+               : { link: 'View entire command', size: lines > 1 ? `${lines} lines` : `${cmd.length} characters` }) };
+  }
+  const diffs = (d.content || []).filter(c => c && c.type === 'diff');
+  if (diffs.length) {
+    const count = t => String(t || '').split('\n').filter(Boolean).length;
+    const names = diffs.map(x => String(x.path || '?').split('/').pop());
+    return { say: clip(`${diffs.some(x => x.oldText) ? 'Edit' : 'Write'} ${names.join(', ')}`, 240),
+             agentSaid: false, preview: clip(diffs.map(x => homeTilde(x.path)).join(', '), 120),
+             link: 'View entire change',
+             size: `${diffs.reduce((n, x) => n + count(x.newText), 0)} new lines, ` +
+                   `${diffs.reduce((n, x) => n + count(x.oldText), 0)} old` };
+  }
+  return { say: clip(one(d.title || d.kind || 'act'), 240), agentSaid: false, preview: '',
+           link: 'View entire request', size: '' };
+}
+
+// Cards whose full request is held open: a rebuild must not snap it shut.
+const PERM_OPEN = new Set();
+
+// The permission card: what it does, what could go wrong, and a link to the exact
+// request. `live` is passed in
 // rather than derived from p.pending, because requestIds are reused and a stale
 // card would carry a digest the server refuses.
 function permCard(p, d, outcome, live) {
   const answered = !live;
   const c = el('div', 'perm');
-  c.appendChild(el('div', 'h', `Wants to: ${d.title || d.kind || 'act'}`));
+  const sum = permSummary(d), risks = permRisks(d);
+  const h = c.appendChild(el('div', 'h', sum.say));
+  if (sum.agentSaid) h.title = 'The agent wrote this sentence. The risks below are read from the command itself.';
+  for (const r of risks) {
+    const row = c.appendChild(el('div', 'prisk ' + (r.level === 'high' ? 'high' : 'soft'), (r.level === 'high' ? '⚠ ' : '· ') + r.text));
+    if (r.hit) row.appendChild(el('code', '', r.hit));
+  }
+  if (!risks.length) c.appendChild(el('div', 'prisk none', 'No known risks spotted. Automatic check, not a guarantee.'));
+  if (sum.preview) c.appendChild(el('div', 'pprev', sum.preview));
 
-  // Render every diff and the whole rawInput: an approval proves only what was visible.
+  // The full request, one click away: every diff and the whole rawInput, since the
+  // digest covers all of it.
+  const full = el('div', 'pfull');
   if (d.oversize) {
     c.appendChild(el('div', 'why',
       `This request is ${Math.round((d.bytes || 0) / 1024)} KB — too large to ` +
@@ -1049,13 +1143,16 @@ function permCard(p, d, outcome, live) {
       `is not consent, so only refusal is offered here. Answer it in the ` +
       `agent's own surface if you need to allow it.`));
   } else {
+    // The command as it will run, with real line breaks; the literal request follows.
+    const cmd = permCommand(d);
+    if (cmd) full.appendChild(el('pre', 'pcmd', cmd));
     // Every content entry: the digest covers content + locations + rawInput, so
     // non-diff entries render as literal JSON rather than being hidden.
     const diffs = [];
     for (const item of d.content || []) {
       if (item && item.type === 'diff') {
         diffs.push(item);
-        c.appendChild(el('div', 'why', item.path || ''));
+        full.appendChild(el('div', 'why', item.path || ''));
         const pre = el('pre');
         for (const line of String(item.oldText || '').split('\n')) {
           if (line) pre.appendChild(el('span', 'del', '- ' + line + '\n'));
@@ -1071,34 +1168,52 @@ function permCard(p, d, outcome, live) {
             Object.fromEntries(extra.map(k => [k, item[k]])), null, 1);
           pre.appendChild(more);
         }
-        c.appendChild(pre);
+        full.appendChild(pre);
       } else {
         const pre = el('pre');
         pre.textContent = typeof item === 'string'
           ? item : JSON.stringify(item, null, 1);
-        c.appendChild(pre);
+        full.appendChild(pre);
       }
     }
     const raw = el('pre');
     raw.textContent = JSON.stringify(d.rawInput || {}, null, 1);
     if (!diffs.length || (d.rawInput && Object.keys(d.rawInput).length)) {
-      c.appendChild(raw);
+      full.appendChild(raw);
     }
     for (const loc of d.locations || []) {
       if (!loc) continue;
       const keys = Object.keys(loc).filter(k => k !== 'path');
-      c.appendChild(el('div', 'why', loc.path || ''));
+      full.appendChild(el('div', 'why', loc.path || ''));
       if (keys.length) {                  // line numbers, ranges, anything else
         const pre = el('pre');
         pre.textContent = JSON.stringify(loc, null, 1);
-        c.appendChild(pre);
+        full.appendChild(pre);
       }
     }
   }
   if (d.digest) {
     const g = el('div', 'why dig', `sha256 ${d.digest.slice(0, 16)}…`);
     g.title = `The approval is recorded against these exact bytes: ${d.digest}`;
-    c.appendChild(g);
+    (d.oversize ? c : full).appendChild(g);
+  }
+
+  if (!d.oversize) {
+    const key = d.card || d.digest || d.requestId;
+    const link = el('button', 'linkbtn plink');
+    link.type = 'button';
+    const show = open => {
+      full.hidden = !open;
+      link.textContent = open ? 'Hide details' : sum.link + (sum.size ? ` · ${sum.size}` : '');
+      link.setAttribute('aria-expanded', String(open));
+    };
+    link.onclick = () => {
+      if (PERM_OPEN.has(key)) PERM_OPEN.delete(key); else PERM_OPEN.add(key);
+      if (PERM_OPEN.size > 100) PERM_OPEN.delete(PERM_OPEN.values().next().value);
+      show(PERM_OPEN.has(key));
+    };
+    show(PERM_OPEN.has(key));
+    c.append(link, full);
   }
 
   if (answered) {

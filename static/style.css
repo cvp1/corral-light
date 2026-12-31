@@ -528,6 +528,16 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 .perm pre{font-family:var(--mono);font-size:calc(12px * var(--fs,1));background:var(--ground);border:1px solid var(--line);
   border-radius:6px;padding:8px;margin:0 0 9px;max-height:190px;overflow:auto;white-space:pre-wrap}
 .perm pre .add{color:var(--sage)} .perm pre .del{color:var(--rust)}
+.perm .prisk{font-size:calc(12px * var(--fs,1));margin-bottom:4px;color:var(--dim);overflow-wrap:anywhere}
+.perm .prisk.high{color:var(--rust);font-weight:600}
+.perm .prisk code{font-family:var(--mono);font-size:calc(11px * var(--fs,1));font-weight:400;color:var(--dim);margin-left:8px}
+.perm .pprev{font-family:var(--mono);font-size:calc(11.5px * var(--fs,1));color:var(--dim);margin:7px 0 5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perm .plink{display:block;font-size:calc(12px * var(--fs,1));color:var(--dim);margin:0 0 9px}
+.perm .plink:hover{color:var(--ink)}
+.perm .pfull[hidden]{display:none}
+.perm .pfull pre,.ncard .perm .pfull pre{max-height:46vh}
+@media (pointer:coarse){.perm .plink{min-height:32px}}
 .perm .opts{display:flex;gap:7px;flex-wrap:wrap}
 .pbtn{font-size:calc(12.5px * var(--fs,1));padding:5px 12px;border:1px solid var(--line2);border-radius:6px;background:var(--raise)}
 .pbtn.allow{border-color:color-mix(in srgb, var(--sage) 55%, var(--line2));color:var(--sage)}
