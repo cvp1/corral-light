@@ -4507,8 +4507,8 @@ from test_progress_mcp import (KeptInput, ToolEvent,                   # noqa: F
 # Explicit names, not *: a star import would rebind ROOT, FAKE and wait_for.
 from test_consult import (WaitTurn, Attribution, HubEventOrder,  # noqa: F401,E402
                           PinsAreCheckedNotAssumed, CookieScope,
-                          PairingAgainstAnotherStore, HubErrors, LaneNames,
-                          AnUnsetPostureIsNotAClaim, AScriptedTurnSaysSo)
+                          PairingAgainstAnotherStore, HubErrors, ConsultLanes,
+                          LaneNames, AnUnsetPostureIsNotAClaim, AScriptedTurnSaysSo)
 from test_claude_login import (Launcher, RealLauncherPath,  # noqa: F401,E402
                                Route as LoginRoute, Tick, FindsTheCli,
                                TheBrowserHalf)

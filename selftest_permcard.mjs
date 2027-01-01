@@ -49,6 +49,21 @@ check(permSummary(cmd('npm test\ncp a b')).preview === 'npm test ⏎ cp a b', 's
 const edit = { kind: 'edit', rawInput: { file_path: '/w/a.md' }, content: [{ type: 'diff', path: '/w/a.md', oldText: 'a', newText: 'run rm -rf x\nb' }] };
 check(permRisks(edit).length === 0, 'prose in a file edit runs nothing');
 check(permSummary(edit).say === 'Edit a.md', 'an edit names its file');
+// The diff view shows every line, blank ones too: what is approved is what was shown.
+const shown = (oldText, newText) => { const d = { ...edit, content: [{ type: 'diff', path: '/w/a.md', oldText, newText }] };
+  return { size: permSummary(d).size, rows: all(permCard({ id: 'd' }, d, null, true))
+    .filter(n => ['del', 'add', 'eof'].includes(n.className)).map(n => n.textContent).join('') }; };
+for (const [o, n, rows, size, why] of [
+  ['a\n\nb', 'a\n\n\nb', '- a\n- \n- b\n+ a\n+ \n+ \n+ b\n', '4 new lines, 3 old', 'an added blank line shows and is counted'],
+  ['', '\n\n', '+ \n+ \n', '2 new lines, 0 old', 'a write of only blank lines is not an empty card'],
+  ['a\n', 'b\n', '- a\n+ b\n', '1 new lines, 1 old', 'control: a final line break is not an extra blank line'],
+  ['a', 'b', '- a\n+ b\n', '1 new lines, 1 old', 'control: a plain edit is unchanged'],
+  [null, 'x', '+ x\n', '1 new lines, 0 old', 'control: a new file has no removed lines'],
+  ['a\n', 'a', '- a\n+ a\n\\ No line break at the end\n', '1 new lines, 1 old', 'dropping only the final line break is visible'],
+  ['a', 'a\n', '- a\n\\ No line break at the end\n+ a\n', '1 new lines, 1 old', 'adding only the final line break is visible']]) {
+  const got = shown(o, n);
+  check(got.rows === rows && got.size === size, `${why}: ${JSON.stringify(got)}`);
+}
 check(says({ kind: 'edit', rawInput: { file_path: '/w/.claude/settings.json' } }).includes('Changes tool or startup settings'), 'settings edit flagged');
 
 const card = permCard({ id: 'p' }, lie, null, true);

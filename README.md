@@ -39,11 +39,24 @@ of your assistants **side by side in one browser tab**, the wall, signed in
 with the accounts you already have. No API keys. No cloud relay. No vendor
 in the middle. Each assistant talks only to its own maker, as you.
 
-Every assistant on the wall runs **behind the same fence**. Before any of
-them writes a file or runs a command, its pane stops and shows you exactly
-what it wants to do, down to the byte, with a digest of the request. You
-approve it or you refuse it. The server enforces this, so no browser trick
-and no chatty model can skip it.
+When an assistant asks permission, the request goes through **one gate**. The
+pane stops and shows you what it wants to do, with a digest of the exact
+request. You approve it or you refuse it. The server enforces this, so no
+browser trick and no chatty model can skip it. (Two features you turn on
+yourself answer for you: **Review at the end** allows edits inside its own
+branch, and a **Challenge** reviewer is refused everything.)
+
+**The gate only sees what an assistant asks, and they do not all ask.**
+
+- **Claude and Gemini** ask before edits and shell commands under **Strict**.
+- **ChatGPT (Codex)** edits files and runs commands in its working folder
+  without asking, whatever posture you pick. It has its own sandbox, but on
+  macOS it has been seen going past it to make a git commit, without asking.
+- **Grok** decides for itself which commands need asking, even under
+  **Strict**, and some that write files do not. Under **Auto** it asks nothing.
+
+Treat the gate as a check on requests, not as a wall around the assistant. To
+keep work apart until you have reviewed it, start the pane on its own branch.
 
 Then the assistants can finally work *together*:
 
@@ -90,7 +103,7 @@ line; on a Mac, [Homebrew](#install-on-macos-homebrew).
 | **ChatGPT** (Codex) | ChatGPT Plus, Pro or Team |
 | **Grok** | SuperGrok or X Premium |
 | **Gemini** (Antigravity) | A Google account |
-| **Local models** (Ollama) | Ollama and one model; chat only |
+| **Local models** | Ollama and one model for chat only, or a [local agent](#local-agent) with tools |
 
 ---
 
@@ -217,8 +230,8 @@ Your settings and history live in `~/.local/share/corral-light`, outside
 Homebrew, so upgrading or uninstalling never touches them. The hub's own log
 is `$(brew --prefix)/var/log/corral-light.log`.
 
-**Update** with `corral-light update`, not `brew upgrade` alone. It upgrades
-only when no pane is mid-turn, restarts the hub, checks it came back on the
+**Update** with `corral-light update`, not `brew upgrade` alone. If a
+restart would interrupt another pane it changes nothing and says which. Otherwise it restarts the hub, checks it came back on the
 new version, and only then lets Homebrew remove the old one (see
 [Keeping Corral Light current](#keeping-corral-light-current)).
 
@@ -404,9 +417,10 @@ time, and switches itself off after two you discard.
 - **Not a sandbox.** The gate covers every request an assistant makes
   through its tools. An agent with shell access runs as you, and Codex's
   own sandbox auto-approves commands inside its working folder.
-- **Gemini runs without asking** in its current runtime, whatever posture
-  you choose, so it is held back from own branches.
-- **Ollama is chat only.** It cannot edit files or run commands.
+- **Gemini on its own branch is macOS only by default.** It is held back on Linux, where
+  it has not been re-tested since it began asking for permission.
+- **Ollama is chat only.** It cannot edit files or run commands. The separate
+  [local agent](#local-agent) can.
 - **Your machine, your uptime.** The hub runs as a user service; if the
   machine sleeps, so does the wall.
 
@@ -463,7 +477,7 @@ Corral Light connects to software installed and signed in on your computer.
 | ChatGPT (Codex) | The same npm install, plus a Codex login | Uses a separate configuration directory. |
 | Grok | The Grok command-line tool and `grok login` | The Grok tool manages its own sign-in. |
 | Antigravity (Gemini) | Run `python3 install_antigravity_acp.py --install` | The included installer supports Linux x86-64, Linux arm64, and macOS on Apple Silicon (Google publishes no Intel-Mac build). It also selects your Google login (`oauth-personal`) in `~/.gemini/antigravity-acp/settings.json` when no sign-in method is set; a method you chose yourself is left alone. |
-| Ollama | Ollama and at least one downloaded model | Chat only; it cannot edit files or run commands. |
+| Ollama | Ollama and at least one downloaded model | Chat only; it cannot edit files or run commands. The [local agent](#local-agent) can. |
 
 The availability check is intentionally honest: an assistant is marked unavailable when a required program, login, or platform is missing. If an assistant passes that check but fails to answer, run:
 
@@ -480,9 +494,9 @@ The availability check is intentionally honest: an assistant is marked unavailab
 ./corral-light update --install-skill  # let Claude panes run it when you ask
 ```
 
-The update fast-forwards the checkout the running hub serves. Then it restarts the hub. Since 2026-10-30 every pane's agent runs under a **keeper** (`keeper.py`), a small process of its own that holds the agent across a hub restart: a turn that was running goes on, its permission cards come back, and what the agent said while no hub was listening is replayed, so a restart no longer ends anything. Only a pane whose agent is NOT kept (the kill switch `CORRAL_LIGHT_KEEPER=0`, or a pane from before the keeper) still defers the restart while it is mid-turn or waiting on a permission; then `update` changes nothing, names them, and exits 3. `--wait 600` waits for them, and `--now` interrupts them. It refuses, changing nothing, when the checkout has local changes, commits of its own, or is on another branch. The adapters are reinstalled only when their lockfile changed, and a failed install puts the old commit back. It also notices a hub still serving older code after a pull without a restart. The timer records each run in `update-status.json` in the state folder, and `--check` shows the last one.
+The update fast-forwards the checkout the running hub serves. Then it restarts the hub. Since 2026-10-30 a pane's agent runs under a **keeper** (`keeper.py`), a small process of its own that holds the agent across a hub restart (Gemini is the exception: a restart ends its agent and cuts off a running turn, which is not re-sent; the conversation picks up with your next message): a turn that was running goes on, its permission cards come back, and what the agent said while no hub was listening is replayed, so a restart no longer ends it. Only a pane whose agent is NOT kept (Gemini, the kill switch `CORRAL_LIGHT_KEEPER=0`, or a pane from before the keeper) still defers the restart while it is mid-turn or waiting on a permission; then `update` changes nothing, names them, and exits 3. `--wait 600` waits for them, and `--now` interrupts them. It refuses, changing nothing, when the checkout has local changes, commits of its own, or is on another branch. The adapters are reinstalled only when their lockfile changed, and a failed install puts the old commit back. It also notices a hub still serving older code after a pull without a restart. The timer records each run in `update-status.json` in the state folder, and `--check` shows the last one.
 
-On a Homebrew install the same verb runs `brew upgrade` in place of git, under the same rule: busy panes defer it and nothing changes. Homebrew's own cleanup is held off until the hub answers from the new version, because the running hub still loads code from the old one. `--check` reads the tap as of its last `brew update` and changes nothing. `lanes update` does not swap the Claude, ChatGPT or Gemini adapter inside a Homebrew install: those pins move with a release.
+On a Homebrew install the same verb runs `brew upgrade` in place of git, under the same rule: a busy pane without a keeper defers it and nothing changes. Homebrew's own cleanup is held off until the hub answers from the new version, because the running hub still loads code from the old one. `--check` reads the tap as of its last `brew update` and changes nothing. `lanes update` does not swap the Claude, ChatGPT or Gemini adapter inside a Homebrew install: those pins move with a release.
 
 ### Keeping the assistants current
 
@@ -581,7 +595,7 @@ or your name, taken from the account's full name) is delivered with a hub
 line saying the claim is unverified and only your own turn can give it. The
 line also appears on the block. It is a flag, never a refusal.
 It is refused, not queued, when the target is busy, waiting on a permission
-card, paused (after a restart every pane is), or dead. After **four** messages
+card, paused (as a pane without a keeper is after a restart), or dead. After **four** messages
 pass between panes with no human turn on them, sending stops until a human
 speaks. Each pane may try **30** sends an hour; refusals count.
 
@@ -754,10 +768,11 @@ the branch your checkout is on. Your checkout is not touched: its uncommitted
 changes stay where they are, and the dialog says so. The row appears only
 when the folder is inside a git repository and the lane can use it. Lanes
 are approved per platform, from a test run on that platform: on Linux,
-Claude, Codex and Grok; on macOS, none yet. Gemini is held back everywhere
-because its lane runs without asking whatever the posture. (Grok asks under
-`strict`; under `auto` its launcher passes `--always-approve`, so it runs
-without asking by your choice, not the lane's.) When the repository cannot take one (no commits yet,
+Claude, Codex and Grok; on macOS, those three and Gemini. Gemini is held back
+on Linux, where it was last tested while it still ran without asking. (Grok
+asks for the commands its own policy does not allow under `strict`; under
+`auto` its launcher passes `--always-approve`, so it runs without asking by
+your choice, not the lane's.) When the repository cannot take one (no commits yet,
 on tmpfs, submodules, a sparse checkout, Git LFS without git-lfs, git older
 than 2.38), the row says why instead of offering the box.
 
@@ -987,7 +1002,7 @@ A phone or tablet's built-in passkey (Face ID / Touch ID) enrolls the same way a
 
 The verifier is `corral_core/webauthn.py`; the store, ceremonies and policy are in `auth.py`.
 
-When an assistant asks to write a file or run a command, Corral Light pauses it and shows the exact request, byte count, and SHA-256 digest. Requests too large to display cannot be approved. The browser cannot bypass this check because the server enforces it.
+When an assistant asks to write a file or run a command (they do not all ask; see the top of this page), Corral Light pauses it and shows the request, its size, and the SHA-256 digest of the exact request. Requests too large to display cannot be approved. The browser cannot bypass this check because the server enforces it.
 
 Corral Light removes common provider credential variables from assistant processes by default. This prevents a shell environment from silently changing which account an assistant uses. To intentionally allow those variables through, set:
 
@@ -1016,9 +1031,18 @@ Diagnostic output includes command names, configuration details, environment var
 | `CORRAL_LIGHT_CONSULT_CFG` | `~/.config/corral-light/consult-session.json` | The paired session `consult` keeps (0600). |
 | `CORRAL_LIGHT_WORKTREES` | `<state>/worktrees` | Where own-branch worktrees live. Must be on disk, not tmpfs. |
 | `CORRAL_LIGHT_WORKTREES_ENABLED` | `1` | `0` refuses new own-branch panes; existing ones still resume and can be discarded. |
-| `CORRAL_LIGHT_WORKTREE_LANES` | Linux: `claude,codex,grok`; macOS: none | Lanes allowed an own branch; setting it overrides the per-platform list. |
+| `CORRAL_LIGHT_WORKTREE_LANES` | Linux: `claude,codex,grok`; macOS: those and `gemini` | Lanes allowed an own branch; setting it overrides the per-platform list. |
 
 The default address is local-only by design. If you change `CORRAL_LIGHT_BIND` to expose the server on a network, protect access with your network controls and pairing code.
+
+### Local agent
+
+Codex's tools running on your own model server, with no login. It needs all of:
+the Codex adapter (`cd spike && npm install`), a server that offers the OpenAI
+**Responses** API (LM Studio does; chat completions alone is not enough),
+`CORRAL_OLLAMA_API=openai`, `CORRAL_OLLAMA_URL`, and `CORRAL_OLLAMA_MODEL` set to
+a model that server lists. Like ChatGPT's, its edits and commands in the working
+folder do not ask first.
 
 ## Run in the background
 
@@ -1046,7 +1070,7 @@ of the user who starts them. Do not point a service at a worktree —
 `spike/node_modules/` is gitignored, so a worktree has neither vendor adapter
 and both those lanes go dark in a way that looks like a vendor outage.
 
-The systemd unit uses `KillMode=process`: on a stop or restart only the hub is signalled. Each pane's agent runs under its own keeper (`keeper.py`, in its own session), which the next hub reattaches to: the running turn continues, pending permission cards come back, and anything the agent said in between is replayed. The hub's shutdown note in such a pane says the turn continues and names only what was still queued (that is not re-sent). A keeper the next hub cannot reach is stopped before the conversation is resumed, as a plain orphan was. See [docs/DURABLE-RUNS.md](docs/DURABLE-RUNS.md).
+The systemd unit uses `KillMode=process`: on a stop or restart only the hub is signalled. Each pane's agent except Gemini's runs under its own keeper (`keeper.py`, in its own session), which the next hub reattaches to: the running turn continues, pending permission cards come back, and anything the agent said in between is replayed. The hub's shutdown note in such a pane says the turn continues and names only what was still queued (that is not re-sent). A keeper the next hub cannot reach is stopped before the conversation is resumed, as a plain orphan was. See [docs/DURABLE-RUNS.md](docs/DURABLE-RUNS.md).
 
 **An older unit file does not have this.** `corral-light update` never rewrites an installed unit, so a host installed before the keeper still has `KillMode=mixed`, and a restart there ends every agent. `corral-light update` checks the installed unit and refuses to restart a hub whose unit is not `KillMode=process`, `--now` included; `update --check` says so too. To fix it, run `corral-light install-service --force` (pass `--bind`, `--port` or `--ollama-url` if yours differ from the defaults; the installer's drop-in is left alone), then `systemctl --user daemon-reload`.
 
@@ -1054,7 +1078,7 @@ The systemd unit uses `KillMode=process`: on a stop or restart only the hub is s
 
 ## Watching the hub
 
-`corral-light watch` checks the hub from outside it: it reads `/health`, judges how long ago the hub last checked its panes, and checks that the hub process is alive. When something is wrong it **pages** — it writes the reason to `~/.local/share/corral-light/DEAD` and shows a desktop notification (`notify-send` on Linux, `osascript` on macOS; never between 21:00 and 05:00, never over the network). It **never restarts** the hub, because a restart ends every running conversation; that decision stays with you. It notifies once per new problem and removes `DEAD` when the hub is healthy again. Exit status: 0 healthy, 2 paged.
+`corral-light watch` checks the hub from outside it: it reads `/health`, judges how long ago the hub last checked its panes, and checks that the hub process is alive. When something is wrong it **pages** — it writes the reason to `~/.local/share/corral-light/DEAD` and shows a desktop notification (`notify-send` on Linux, `osascript` on macOS; never between 21:00 and 05:00, never over the network). It **never restarts** the hub: a restart still interrupts any conversation without a keeper, so that decision stays with you. It notifies once per new problem and removes `DEAD` when the hub is healthy again. Exit status: 0 healthy, 2 paged.
 
 Linux, every ten minutes:
 
