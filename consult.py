@@ -78,6 +78,7 @@ class Hub:
         self.host = u.hostname or "127.0.0.1"
         self.port = u.port or (443 if self.https else 80)
         self.token = None
+        self.lane_logins = None
 
     def _conn(self, timeout=HTTP_TIMEOUT_S):
         cls = http.client.HTTPSConnection if self.https else http.client.HTTPConnection
@@ -227,7 +228,7 @@ def connect(url=DEFAULT_URL):
     hub = Hub(url)
     hub.token = _load_token(url)
     try:
-        hub.get("/api/state")
+        hub.lane_logins = hub.get("/api/state").get("laneLogins") or {}
         return hub
     except ConsultError as e:
         if str(e) != "not paired":
@@ -672,12 +673,29 @@ def answer_ok(rec):
 def cmd_lanes(args):
     hub = connect(args.url)
     rows = lanes(hub)
+    # The hub runs doctor's checks on its own host. Reuse the connection
+    # check's result unless we had to pair before we could read state.
+    logins = hub.lane_logins
+    if logins is None:
+        try:
+            logins = hub.get("/api/state").get("laneLogins") or {}
+        except ConsultError:
+            logins = {}
+    for a in rows:
+        saved = logins.get(a["key"], {}).get("saved")
+        a["logged_in"] = saved if isinstance(saved, bool) else None
     if not args.table:
         print(json.dumps(rows, indent=2), flush=True)
     else:
         for a in rows:
-            flag = "ok      " if a.get("available") else "UNAVAIL "
-            why = "" if a.get("available") else f"  {a.get('why') or a.get('needs') or ''}"
+            if not a.get("available"):
+                flag = "UNAVAIL "
+                why = f"  {a.get('why') or a.get('needs') or ''}"
+            elif a["logged_in"] is False:
+                flag = "LOGIN   "
+                why = "  " + (logins[a["key"]].get("command") or "Click Sign in on the wall")
+            else:
+                flag, why = "ok      ", ""
             print(f"  {flag}{a['key']:<12} {a.get('label','')}{why}", flush=True)
     return 0 if any(a.get("available") for a in rows) else 1
 

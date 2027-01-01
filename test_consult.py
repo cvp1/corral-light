@@ -8,7 +8,9 @@ import sys
 import time
 import unittest
 import urllib.parse
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import consult  # noqa: E402
@@ -438,6 +440,64 @@ class HubErrors(unittest.TestCase):
                 self.assertFalse((Path(d) / "s.json.tmp").exists())
         finally:
             consult.CFG = old
+
+
+class ConsultLanes(unittest.TestCase):
+    def listing(self, rows, logins, *flags):
+        state = {"agents": rows, "laneLogins": logins}
+        with mock.patch.object(consult, "_load_token", return_value="paired"), \
+                mock.patch.object(consult.Hub, "get", side_effect={
+                    "/api/state": state, "/api/lanes": {"agents": rows}}.__getitem__), \
+                mock.patch.object(consult.Hub, "post") as post, \
+                mock.patch("sys.stdout", new_callable=StringIO) as out:
+            code = consult.main(["lanes", *flags])
+        post.assert_not_called()
+        return code, out.getvalue()
+
+    def test_json_preserves_lane_fields_and_only_adds_login_state(self):
+        rows = [{"key": key, "available": True, "tools": True}
+                for key in ("claude", "codex", "ollama", "host:desk")]
+        logins = {"claude": {"saved": False, "command": "claude auth login"},
+                  "codex": {"saved": True, "detail": "private"}}
+        code, out = self.listing(rows, logins)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [dict(row, logged_in=saved)
+                         for row, saved in zip(rows, (False, True, None, None))])
+
+    def test_table_login_keeps_availability_exit_code_and_local_display(self):
+        logins = {"claude": {"saved": False, "command": "claude auth login"}}
+        code, out = self.listing([{"key": "claude", "available": True}], logins, "--table")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"^  LOGIN +claude .*claude auth login")
+        code, out = self.listing([{"key": "claude", "available": False, "why": "missing"}],
+                                 logins, "--table")
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"UNAVAIL +claude +missing")
+        for key in ("ollama", "host:desk"):
+            _, out = self.listing([{"key": key, "available": True}], logins, "--table")
+            self.assertEqual(out.split(), ["ok", key])
+
+    def test_login_timeout_is_unknown_even_after_a_successful_sign_in(self):
+        import lane_login
+        login = mock.Mock(label="Claude", command="claude auth login")
+        login.snapshot.return_value = {"state": "signed-in"}
+        with mock.patch.dict(lane_login.LANES["claude"],
+                             saved=mock.Mock(side_effect=TimeoutError("private"))):
+            logins = lane_login.view({"claude": login})
+        _, out = self.listing([{"key": "claude", "available": True}], logins)
+        self.assertIsNone(json.loads(out)[0]["logged_in"])
+        self.assertNotIn("private", out)
+
+    def test_failed_login_lookup_after_pairing_keeps_the_lane_list(self):
+        replies = [consult.ConsultError("not paired"),
+                   {"agents": [{"key": "claude", "available": True}]},
+                   consult.ConsultError("timeout")]
+        with mock.patch.object(consult, "_load_token", return_value=None), \
+                mock.patch.object(consult, "pair"), \
+                mock.patch.object(consult.Hub, "get", side_effect=replies), \
+                mock.patch("sys.stdout", new_callable=StringIO) as out:
+            self.assertEqual(consult.main(["lanes"]), 0)
+        self.assertIsNone(json.loads(out.getvalue())[0]["logged_in"])
 
 
 class LaneNames(unittest.TestCase):
