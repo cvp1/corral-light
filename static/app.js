@@ -1084,6 +1084,13 @@ function permRisks(d) {
   return out.sort((x, y) => (x.level === 'note') - (y.level === 'note'));
 }
 
+/* A diff side's lines, blank ones included. A final line break ends the last line
+   rather than starting another, so `ends` says whether it was there. */
+function permLines(text) {
+  const t = String(text || ''), ends = t.endsWith('\n');
+  return { lines: t ? (ends ? t.slice(0, -1) : t).split('\n') : [], ends };
+}
+
 /* The card's short form: what it does, a one-line preview, and what the link opens. */
 function permSummary(d) {
   const clip = (t, n) => t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
@@ -1101,7 +1108,7 @@ function permSummary(d) {
   }
   const diffs = (d.content || []).filter(c => c && c.type === 'diff');
   if (diffs.length) {
-    const count = t => String(t || '').split('\n').filter(Boolean).length;
+    const count = t => permLines(t).lines.length;
     const names = diffs.map(x => String(x.path || '?').split('/').pop());
     return { say: clip(`${diffs.some(x => x.oldText) ? 'Edit' : 'Write'} ${names.join(', ')}`, 240),
              agentSaid: false, preview: clip(diffs.map(x => homeTilde(x.path)).join(', '), 120),
@@ -1154,11 +1161,12 @@ function permCard(p, d, outcome, live) {
         diffs.push(item);
         full.appendChild(el('div', 'why', item.path || ''));
         const pre = el('pre');
-        for (const line of String(item.oldText || '').split('\n')) {
-          if (line) pre.appendChild(el('span', 'del', '- ' + line + '\n'));
-        }
-        for (const line of String(item.newText || '').split('\n')) {
-          if (line) pre.appendChild(el('span', 'add', '+ ' + line + '\n'));
+        const was = permLines(item.oldText), now = permLines(item.newText);
+        // Said only when the two sides differ in it; otherwise it is not a change.
+        const differ = was.lines.length && now.lines.length && was.ends !== now.ends;
+        for (const [side, cls, mark] of [[was, 'del', '- '], [now, 'add', '+ ']]) {
+          for (const line of side.lines) pre.appendChild(el('span', cls, mark + line + '\n'));
+          if (differ && !side.ends) pre.appendChild(el('span', 'eof', '\\ No line break at the end\n'));
         }
         const extra = Object.keys(item).filter(
           k => !['type', 'path', 'oldText', 'newText'].includes(k));
